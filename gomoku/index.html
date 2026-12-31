@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>五子棋遊戲</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #e9ede6;
+        --panel: #ffffff;
+        --panel-2: #f3f5f0;
+        --ink: #22261f;
+        --muted: #68705f;
+        --line: #d3d9cb;
+        --accent: #a9341f;
+        --accent-soft: #f6e3de;
+        --good: #2e7d46;
+        --tab-bg: #dfe4d8;
+        --tab-on: #22261f;
+        --tab-on-ink: #f5f2e8;
+        --shadow: 0 12px 32px rgba(34, 38, 31, .14);
+        --board-hi: #f0cd8a;
+        --board-lo: #dda856;
+        --board-line: rgba(96, 62, 18, .6);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #131613;
+          --panel: #1e221d;
+          --panel-2: #262a24;
+          --ink: #eceee6;
+          --muted: #9aa48f;
+          --line: #363c31;
+          --accent: #e0684e;
+          --accent-soft: #3d2620;
+          --good: #5cb87a;
+          --tab-bg: #262a24;
+          --tab-on: #eceee6;
+          --tab-on-ink: #1c1f1a;
+          --shadow: 0 12px 32px rgba(0, 0, 0, .45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans TC", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .page { max-width: 1060px; margin: 0 auto; padding: 20px 16px 40px; }
+      header.top {
+        display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      header.top h1 {
+        font-family: "Noto Serif TC", serif; font-weight: 900;
+        font-size: clamp(26px, 5vw, 36px); margin: 0; letter-spacing: .08em;
+      }
+      header.top .sub { color: var(--muted); font-size: 14px; }
+      header.top .seal {
+        margin-left: auto; font-family: "Noto Serif TC", serif; font-weight: 600;
+        color: var(--accent); border: 2px solid var(--accent); border-radius: 6px;
+        padding: 2px 8px; font-size: 14px; letter-spacing: .3em; text-indent: .3em;
+        transform: rotate(2deg);
+      }
+
+      .layout { display: flex; gap: 20px; align-items: flex-start; }
+      .board-col { flex: 0 1 auto; }
+      aside { flex: 1 1 300px; min-width: 280px; display: flex; flex-direction: column; gap: 14px; }
+      @media (max-width: 820px) {
+        .layout { flex-direction: column; }
+        .board-col { align-self: center; }
+        aside { width: 100%; min-width: 0; }
+      }
+
+      /* ---------- Board ---------- */
+      .board-wrap {
+        position: relative; width: min(92vw, 600px); aspect-ratio: 1 / 1;
+        background: linear-gradient(150deg, var(--board-hi), var(--board-lo));
+        border-radius: 12px; box-shadow: var(--shadow), inset 0 0 0 2px rgba(96,62,18,.35), inset 0 2px 0 rgba(255,255,255,.35);
+        cursor: pointer; user-select: none; -webkit-user-select: none;
+        touch-action: manipulation;
+      }
+      .board-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      .stone {
+        position: absolute; width: 6.1%; height: 6.1%;
+        transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+        z-index: 3;
+      }
+      .stone.black { background: radial-gradient(circle at 34% 30%, #6b6b6b, #161616 68%); box-shadow: 0 2px 4px rgba(0,0,0,.45), inset 0 -2px 4px rgba(0,0,0,.6); }
+      .stone.white { background: radial-gradient(circle at 34% 30%, #ffffff, #d8d8d2 72%); box-shadow: 0 2px 4px rgba(0,0,0,.35), inset 0 -2px 4px rgba(0,0,0,.18); border: 1px solid rgba(0,0,0,.22); }
+      .stone .last-dot {
+        position: absolute; left: 50%; top: 50%; width: 26%; height: 26%;
+        transform: translate(-50%, -50%); border-radius: 50%; background: var(--accent);
+        box-shadow: 0 0 0 2px rgba(255,255,255,.35);
+      }
+      .stone.ghost { opacity: .45; z-index: 2; }
+      .win-banner {
+        position: absolute; inset: 0; z-index: 5; display: none;
+        align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+        background: rgba(20, 16, 8, .45); border-radius: 12px; text-align: center; padding: 16px;
+      }
+      .win-banner.show { display: flex; }
+      .win-banner .win-text {
+        font-family: "Noto Serif TC", serif; font-weight: 900; font-size: clamp(26px, 6vw, 40px);
+        color: #fff8ea; letter-spacing: .12em; text-shadow: 0 2px 10px rgba(0,0,0,.5);
+      }
+      .coord-row, .coord-col { position: absolute; color: var(--muted); font-size: 10px; pointer-events: none; }
+
+      /* ---------- Panels ---------- */
+      .card {
+        background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+        padding: 14px 16px; box-shadow: 0 2px 8px rgba(30,35,30,.05);
+      }
+      .card h2 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 700; letter-spacing: .14em; }
+      .seg { display: flex; background: var(--tab-bg); border-radius: 10px; padding: 3px; gap: 3px; }
+      .seg button {
+        flex: 1; border: 0; background: transparent; color: var(--ink); cursor: pointer;
+        font: inherit; font-size: 14px; font-weight: 500; padding: 8px 4px; border-radius: 8px; min-height: 40px;
+      }
+      .seg button[aria-pressed="true"] { background: var(--tab-on); color: var(--tab-on-ink); font-weight: 700; }
+      .seg button:disabled { opacity: .45; cursor: default; }
+      .field-label { font-size: 13px; color: var(--muted); margin: 12px 0 6px; font-weight: 500; }
+      .field-label:first-of-type { margin-top: 2px; }
+
+      .status-row { display: flex; align-items: center; gap: 10px; }
+      .turn-stone { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+      .turn-stone.black { background: radial-gradient(circle at 34% 30%, #6b6b6b, #161616 68%); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+      .turn-stone.white { background: radial-gradient(circle at 34% 30%, #fff, #d8d8d2 72%); border: 1px solid rgba(0,0,0,.25); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+      #statusText { font-size: 16px; font-weight: 700; }
+      #statusSub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+      .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+      .btn {
+        font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        border-radius: 10px; padding: 9px 14px; min-height: 42px;
+      }
+      .btn:hover { border-color: var(--muted); }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .btn.primary:hover { filter: brightness(1.08); }
+      .btn:disabled { opacity: .45; cursor: default; }
+      .btn.small { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+
+      textarea {
+        width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px;
+        background: var(--panel-2); color: var(--ink); border: 1px solid var(--line);
+        border-radius: 8px; padding: 8px; resize: vertical; word-break: break-all;
+      }
+      .step { font-size: 13.5px; line-height: 1.55; margin: 10px 0 6px; }
+      .step b { color: var(--accent); }
+      .hint { font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+      .conn-chip {
+        display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600;
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px;
+      }
+      .conn-chip .dot { width: 9px; height: 9px; border-radius: 50%; background: #c2a13a; }
+      .conn-chip.on .dot { background: var(--good); }
+      .conn-chip.off .dot { background: var(--accent); }
+      .divider { border: 0; border-top: 1px dashed var(--line); margin: 16px 0 4px; }
+      .hidden { display: none !important; }
+
+      ol.moves {
+        margin: 0; padding: 0 0 0 4px; list-style: none; max-height: 180px; overflow-y: auto;
+        font-size: 13.5px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px;
+      }
+      ol.moves li { padding: 3px 6px; border-radius: 6px; white-space: nowrap; }
+      ol.moves li.latest { background: var(--accent-soft); font-weight: 700; }
+      ol.moves .mv-num { color: var(--muted); margin-right: 6px; font-size: 12px; }
+      .moves-empty { font-size: 13px; color: var(--muted); }
+      .toast {
+        position: fixed; left: 50%; bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--bg);
+        font-size: 14px; font-weight: 600; padding: 10px 18px; border-radius: 999px;
+        opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 50;
+        max-width: 88vw; text-align: center;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+      /* ---------- Revive (看選物復活) ---------- */
+      .win-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+      .btn.revive { background: #ee4d2d; border-color: #ee4d2d; color: #fff; }
+      .btn.revive:hover { filter: brightness(1.08); }
+      .revive-overlay {
+        position: fixed; inset: 0; z-index: 60; display: none;
+        align-items: center; justify-content: center; padding: 18px;
+        background: rgba(18, 20, 16, .55);
+      }
+      .revive-overlay.show { display: flex; }
+      .revive-card {
+        background: var(--panel); color: var(--ink); border-radius: 16px;
+        width: min(92vw, 380px); padding: 22px 20px 18px; text-align: center;
+        box-shadow: var(--shadow); max-height: calc(100dvh - 36px); overflow-y: auto;
+      }
+      .revive-card h2 {
+        font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 22px;
+        margin: 0 0 6px; letter-spacing: .06em;
+      }
+      .revive-card .revive-sub { font-size: 13.5px; color: var(--muted); line-height: 1.6; margin: 0 0 14px; }
+      .revive-product {
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px;
+        padding: 14px; margin-bottom: 14px;
+      }
+      .revive-product .rp-shop { font-size: 12px; color: var(--muted); letter-spacing: .14em; font-weight: 700; }
+      .revive-product .rp-name { font-size: 19px; font-weight: 700; margin: 4px 0 2px; }
+      .revive-product .rp-price { font-size: 15px; color: #ee4d2d; font-weight: 700; }
+      .revive-link {
+        display: block; text-decoration: none; font-weight: 700; font-size: 16px;
+        background: #ee4d2d; color: #fff; border-radius: 12px; padding: 14px 12px; min-height: 52px;
+      }
+      .revive-link:hover { filter: brightness(1.08); }
+      .revive-link.counting { background: var(--tab-bg); color: var(--ink); pointer-events: none; }
+      .revive-bar { height: 6px; border-radius: 999px; background: var(--tab-bg); margin: 14px 0 4px; overflow: hidden; }
+      .revive-bar-fill { height: 100%; width: 0%; background: #ee4d2d; border-radius: 999px; transition: width .2s linear; }
+      .revive-note { font-size: 12px; color: var(--muted); line-height: 1.6; margin: 10px 0 0; }
+      .revive-close { margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="top">
+        <h1>五子棋</h1>
+        <span class="sub">先連成五子者勝 · 15 × 15 棋盤</span>
+        <span class="seal">對弈</span>
+      </header>
+
+      <div class="layout">
+        <div class="board-col">
+          <div class="board-wrap" id="boardWrap" role="application" aria-label="五子棋棋盤，點擊交叉點落子">
+            <svg id="gridSvg" viewBox="0 0 100 100" aria-hidden="true"></svg>
+            <svg id="winSvg" viewBox="0 0 100 100" aria-hidden="true"></svg>
+            <div id="stonesLayer"></div>
+            <div class="stone ghost hidden" id="ghost"></div>
+            <div class="win-banner" id="winBanner">
+              <div class="win-text" id="winText">黑棋獲勝</div>
+              <div class="win-btns">
+                <button class="btn revive hidden" id="btnRevive" type="button">看選物復活 · 悔棋兩步</button>
+                <button class="btn primary" id="btnAgain" type="button">再來一局</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside>
+          <div class="card">
+            <h2>對戰模式</h2>
+            <div class="seg" role="group" aria-label="對戰模式">
+              <button type="button" data-mode="ai" aria-pressed="true">電腦對戰</button>
+              <button type="button" data-mode="online" aria-pressed="false">線上對戰</button>
+              <button type="button" data-mode="local" aria-pressed="false">雙人對戰</button>
+            </div>
+
+            <div id="aiPanel">
+              <p class="field-label">電腦強度</p>
+              <div class="seg" role="group" aria-label="電腦強度">
+                <button type="button" data-level="easy" aria-pressed="false">簡單</button>
+                <button type="button" data-level="medium" aria-pressed="true">普通</button>
+                <button type="button" data-level="hard" aria-pressed="false">困難</button>
+              </div>
+              <p class="field-label">你執</p>
+              <div class="seg" role="group" aria-label="選擇棋子">
+                <button type="button" data-side="1" aria-pressed="true">黑棋 · 先手</button>
+                <button type="button" data-side="2" aria-pressed="false">白棋 · 後手</button>
+              </div>
+            </div>
+
+            <div id="onlinePanel" class="hidden">
+              <p class="step"><span class="conn-chip" id="connChip"><span class="dot"></span><span id="connText">尚未連線</span></span></p>
+              <p class="hint">線上對戰是瀏覽器對瀏覽器的直接連線，不經過伺服器。雙方各交換一次代碼就能配對，照下面任一邊的步驟做即可。</p>
+
+              <p class="step"><b>我是房主（執黑先手）</b></p>
+              <p class="step">1. 點「產生邀請碼」，把邀請碼傳給朋友。</p>
+              <button class="btn primary" id="btnCreate" type="button">產生邀請碼</button>
+              <p class="field-label">我的邀請碼</p>
+              <textarea id="hostCodeOut" rows="3" readonly placeholder="按下「產生邀請碼」後會出現在這裡"></textarea>
+              <div class="btn-row" style="margin-top:6px">
+                <button class="btn small" id="btnCopyHost" type="button">複製邀請碼</button>
+              </div>
+              <p class="step">2. 朋友會回傳一組「回覆碼」，貼到下面再按確認，連線就完成。</p>
+              <textarea id="answerIn" rows="3" placeholder="把朋友的回覆碼貼在這裡"></textarea>
+              <div class="btn-row" style="margin-top:6px">
+                <button class="btn primary" id="btnApplyAnswer" type="button">貼上回覆碼並連線</button>
+              </div>
+
+              <hr class="divider" />
+
+              <p class="step"><b>我是客人（執白後手）</b></p>
+              <p class="step">1. 把房主的邀請碼貼進來，產生回覆碼。</p>
+              <textarea id="guestCodeIn" rows="3" placeholder="把房主的邀請碼貼在這裡"></textarea>
+              <div class="btn-row" style="margin-top:6px">
+                <button class="btn primary" id="btnMakeAnswer" type="button">產生回覆碼</button>
+              </div>
+              <p class="step">2. 把回覆碼傳回給房主，等他確認後就會自動連線。</p>
+              <p class="field-label">我的回覆碼</p>
+              <textarea id="answerOut" rows="3" readonly placeholder="按下「產生回覆碼」後會出現在這裡"></textarea>
+              <div class="btn-row" style="margin-top:6px">
+                <button class="btn small" id="btnCopyAnswer" type="button">複製回覆碼</button>
+              </div>
+            </div>
+
+            <div id="localPanel" class="hidden">
+              <p class="hint" style="margin-top:12px">兩個人在同一台裝置上輪流落子，黑棋先手。</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="status-row">
+              <span class="turn-stone black" id="turnStone"></span>
+              <div>
+                <div id="statusText">黑棋回合</div>
+                <div id="statusSub">輪到你落子</div>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top:14px">
+              <button class="btn primary" id="btnRestart" type="button">重新開始</button>
+              <button class="btn" id="btnUndo" type="button">悔棋</button>
+              <button class="btn" id="btnResign" type="button">認輸</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>棋譜</h2>
+            <p class="moves-empty" id="movesEmpty">尚無落子</p>
+            <ol class="moves" id="moveList"></ol>
+          </div>
+        </aside>
+      </div>
+    </div>
+    <div class="revive-overlay" id="reviveOverlay">
+      <div class="revive-card" role="dialog" aria-modal="true" aria-labelledby="reviveTitle">
+        <h2 id="reviveTitle">看選物復活</h2>
+        <p class="revive-sub">點下面去蝦皮逛逛阿諾選物，倒數 10 秒後自動往前悔兩步（你的一步＋電腦的一步），回到你的回合繼續下。</p>
+        <div class="revive-product">
+          <div class="rp-shop">阿諾選物</div>
+          <div class="rp-name" id="reviveName">手機散熱器</div>
+          <div class="rp-price" id="revivePrice">NT$279</div>
+        </div>
+        <a class="revive-link" id="reviveLink" href="#" target="_blank" rel="sponsored nofollow noopener noreferrer">去蝦皮看選物，開始倒數</a>
+        <div class="revive-bar" aria-hidden="true"><div class="revive-bar-fill" id="reviveBarFill"></div></div>
+        <p class="revive-note">蝦皮分潤連結：你透過連結購買，我會獲得一點分潤，你買的價格不受影響。價格以蝦皮頁面為準。</p>
+        <button class="btn small revive-close" id="btnReviveClose" type="button">不用了，取消</button>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+    'use strict';
+    /* ================= Core game state ================= */
+    var N = 15;
+    var EMPTY = 0, BLACK = 1, WHITE = 2;
+    var board, moves, current, gameOver, winner, winCells;
+    var mode = 'ai';               // 'ai' | 'online' | 'local'
+    var aiLevel = 'medium';        // 'easy' | 'medium' | 'hard'
+    var playerColor = BLACK;       // in AI mode
+    var aiThinking = false;
+
+    var $ = function (id) { return document.getElementById(id); };
+    var boardWrap = $('boardWrap'), stonesLayer = $('stonesLayer'), ghost = $('ghost');
+
+    function posPct(i) { return 3.5 + i * (93 / 14); } // % position of line i
+
+    /* Draw grid + star points */
+    (function drawGrid() {
+      var svg = $('gridSvg'), ns = 'http://www.w3.org/2000/svg', out = '';
+      for (var i = 0; i < N; i++) {
+        var p = posPct(i).toFixed(3);
+        out += '<line x1="' + posPct(0) + '" y1="' + p + '" x2="' + posPct(14) + '" y2="' + p + '" stroke="rgba(96,62,18,.55)" stroke-width="0.28"/>';
+        out += '<line x1="' + p + '" y1="' + posPct(0) + '" x2="' + p + '" y2="' + posPct(14) + '" stroke="rgba(96,62,18,.55)" stroke-width="0.28"/>';
+      }
+      var stars = [[3,3],[11,3],[3,11],[11,11],[7,7]];
+      for (var s = 0; s < stars.length; s++) {
+        out += '<circle cx="' + posPct(stars[s][0]) + '" cy="' + posPct(stars[s][1]) + '" r="0.95" fill="rgba(96,62,18,.75)"/>';
+      }
+      svg.innerHTML = out;
+    })();
+
+    function coordName(x, y) { return String.fromCharCode(65 + x) + (15 - y); }
+    function colorName(c) { return c === BLACK ? '黑棋' : '白棋'; }
+
+    function resetGame() {
+      board = [];
+      for (var y = 0; y < N; y++) { board.push(new Array(N).fill(EMPTY)); }
+      moves = []; current = BLACK; gameOver = false; winner = 0; winCells = null; aiThinking = false;
+      renderAll();
+      maybeAiTurn();
+    }
+
+    function renderAll() {
+      stonesLayer.innerHTML = '';
+      for (var i = 0; i < moves.length; i++) {
+        stonesLayer.appendChild(stoneEl(moves[i], i === moves.length - 1));
+      }
+      drawWinLine();
+      renderStatus();
+      renderMoves();
+    }
+
+    function stoneEl(m, isLast) {
+      var d = document.createElement('div');
+      d.className = 'stone ' + (m.c === BLACK ? 'black' : 'white');
+      d.style.left = posPct(m.x) + '%';
+      d.style.top = posPct(m.y) + '%';
+      if (isLast && !gameOver) {
+        var dot = document.createElement('span'); dot.className = 'last-dot'; d.appendChild(dot);
+      }
+      return d;
+    }
+
+    function drawWinLine() {
+      var svg = $('winSvg');
+      if (!winCells) { svg.innerHTML = ''; return; }
+      var a = winCells[0], b = winCells[winCells.length - 1];
+      svg.innerHTML = '<line x1="' + posPct(a.x) + '" y1="' + posPct(a.y) + '" x2="' + posPct(b.x) + '" y2="' + posPct(b.y) +
+        '" stroke="#a9341f" stroke-width="1.1" stroke-linecap="round" opacity="0.85"/>';
+    }
+
+    function renderStatus() {
+      var t = $('statusText'), sub = $('statusSub'), ts = $('turnStone');
+      ts.className = 'turn-stone ' + (current === BLACK ? 'black' : 'white');
+      if (gameOver) {
+        if (winner === 0) { t.textContent = '和棋'; sub.textContent = '棋盤已下滿'; }
+        else { t.textContent = colorName(winner) + '獲勝'; sub.textContent = statusForWinner(); }
+      } else {
+        t.textContent = colorName(current) + '回合';
+        sub.textContent = statusForTurn();
+      }
+      $('btnUndo').disabled = !canUndo();
+      $('btnUndo').textContent = mode === 'ai' ? '看選物悔棋兩步' : '悔棋';
+      $('btnResign').disabled = gameOver;
+    }
+
+    function statusForTurn() {
+      if (mode === 'ai') return current === playerColor ? '輪到你落子' : (aiThinking ? '電腦思考中…' : '電腦回合');
+      if (mode === 'local') return '輪到' + colorName(current) + '落子';
+      if (!online.connected) return '等連線完成後開始';
+      return current === online.myColor ? '輪到你落子' : '等對方落子';
+    }
+    function statusForWinner() {
+      if (mode === 'ai') return winner === playerColor ? '漂亮，這局你贏了' : '這局電腦獲勝，再接再厲';
+      if (mode === 'online') {
+        if (!online.connected) return '對局結束';
+        return winner === online.myColor ? '漂亮，這局你贏了' : '這局對方獲勝';
+      }
+      return '對局結束';
+    }
+
+    function renderMoves() {
+      var ol = $('moveList'); ol.innerHTML = '';
+      $('movesEmpty').style.display = moves.length ? 'none' : '';
+      for (var i = 0; i < moves.length; i++) {
+        var m = moves[i], li = document.createElement('li');
+        if (i === moves.length - 1) li.className = 'latest';
+        li.innerHTML = '<span class="mv-num">' + (i + 1) + '.</span>' + (m.c === BLACK ? '●' : '○') + ' ' + coordName(m.x, m.y);
+        ol.appendChild(li);
+      }
+      ol.scrollTop = ol.scrollHeight;
+    }
+
+    /* ================= Rules ================= */
+    var DIRS = [[1,0],[0,1],[1,1],[1,-1]];
+    function checkWin(x, y, c) {
+      for (var d = 0; d < 4; d++) {
+        var dx = DIRS[d][0], dy = DIRS[d][1], cells = [{x:x, y:y}];
+        var nx = x + dx, ny = y + dy;
+        while (nx >= 0 && ny >= 0 && nx < N && ny < N && board[ny][nx] === c) { cells.push({x:nx, y:ny}); nx += dx; ny += dy; }
+        nx = x - dx; ny = y - dy;
+        while (nx >= 0 && ny >= 0 && nx < N && ny < N && board[ny][nx] === c) { cells.unshift({x:nx, y:ny}); nx -= dx; ny -= dy; }
+        if (cells.length >= 5) return cells;
+      }
+      return null;
+    }
+
+    function placeMove(x, y, fromRemote) {
+      if (gameOver || board[y][x] !== EMPTY) return false;
+      board[y][x] = current;
+      moves.push({ x: x, y: y, c: current });
+      playClick();
+      var win = checkWin(x, y, current);
+      if (win) { gameOver = true; winner = current; winCells = win; }
+      else if (moves.length >= N * N) { gameOver = true; winner = 0; }
+      else current = 3 - current;
+      renderAll();
+      if (mode === 'online' && !fromRemote && online.dc && online.dc.readyState === 'open') {
+        online.dc.send(JSON.stringify({ t: 'move', x: x, y: y }));
+      }
+      if (gameOver) showWinBanner();
+      else maybeAiTurn();
+      return true;
+    }
+
+    function showWinBanner() {
+      $('winText').textContent = winner === 0 ? '和棋' : colorName(winner) + '獲勝';
+      var canRevive = mode === 'ai' && winner !== playerColor && canUndo();
+      $('btnRevive').classList.toggle('hidden', !canRevive);
+      $('winBanner').classList.add('show');
+    }
+    function hideWinBanner() { $('winBanner').classList.remove('show'); }
+
+    /* Tiny stone click sound */
+    var audioCtx = null;
+    function playClick() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.value = 660;
+        g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + 0.1);
+      } catch (e) { /* sound is optional */ }
+    }
+
+    /* ================= Board input ================= */
+    function eventCell(e) {
+      var r = boardWrap.getBoundingClientRect();
+      var fx = (e.clientX - r.left) / r.width * 100, fy = (e.clientY - r.top) / r.height * 100;
+      var step = 93 / 14;
+      var x = Math.round((fx - 3.5) / step), y = Math.round((fy - 3.5) / step);
+      if (x < 0 || y < 0 || x >= N || y >= N) return null;
+      if (Math.abs(fx - posPct(x)) > step * 0.5 || Math.abs(fy - posPct(y)) > step * 0.5) return null;
+      return { x: x, y: y };
+    }
+    function myTurnToMove() {
+      if (gameOver) return false;
+      if (mode === 'ai') return current === playerColor && !aiThinking;
+      if (mode === 'local') return true;
+      return online.connected && current === online.myColor;
+    }
+    boardWrap.addEventListener('click', function (e) {
+      if (e.target.closest('.win-banner')) return;
+      var cell = eventCell(e);
+      if (!cell || !myTurnToMove()) return;
+      placeMove(cell.x, cell.y, false);
+    });
+    boardWrap.addEventListener('mousemove', function (e) {
+      var cell = eventCell(e);
+      if (!cell || !myTurnToMove() || board[cell.y][cell.x] !== EMPTY) { ghost.classList.add('hidden'); return; }
+      ghost.className = 'stone ghost ' + (current === BLACK ? 'black' : 'white');
+      ghost.style.left = posPct(cell.x) + '%'; ghost.style.top = posPct(cell.y) + '%';
+    });
+    boardWrap.addEventListener('mouseleave', function () { ghost.classList.add('hidden'); });
+
+    /* ================= AI ================= */
+    function candidates(bd) {
+      var seen = {}, list = [], x, y, dx, dy, any = false;
+      for (y = 0; y < N; y++) for (x = 0; x < N; x++) if (bd[y][x] !== EMPTY) {
+        any = true;
+        for (dy = -2; dy <= 2; dy++) for (dx = -2; dx <= 2; dx++) {
+          var nx = x + dx, ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < N && ny < N && bd[ny][nx] === EMPTY && !seen[ny * N + nx]) {
+            seen[ny * N + nx] = 1; list.push({ x: nx, y: ny });
+          }
+        }
+      }
+      if (!any) return [{ x: 7, y: 7 }];
+      return list;
+    }
+
+    function patternScore(s) {
+      if (s.indexOf('11111') >= 0) return 10000000;
+      if (/011110/.test(s)) return 1100000;                 // 活四
+      if (/01111|11110|11011|10111|11101/.test(s)) return 120000; // 沖四（含跳四）
+      if (/01110|010110|011010/.test(s)) return 95000;      // 活三
+      if (/00111|11100|01101|10110|01011|11010|10011|11001|10101/.test(s)) return 7000; // 眠三
+      if (/0110|01010/.test(s)) return 2600;                // 活二
+      if (/00110|01100|00101|10100|01001|10010/.test(s)) return 650; // 眠二
+      if (/00100|01000|00010/.test(s)) return 120;
+      return 8;
+    }
+
+    function evaluatePoint(bd, x, y, color) {
+      var opp = 3 - color, total = 0;
+      for (var d = 0; d < 4; d++) {
+        var dx = DIRS[d][0], dy = DIRS[d][1], s = '';
+        for (var k = -4; k <= 4; k++) {
+          var nx = x + dx * k, ny = y + dy * k;
+          if (nx < 0 || ny < 0 || nx >= N || ny >= N) s += '2';
+          else if (k === 0) s += '1';
+          else if (bd[ny][nx] === color) s += '1';
+          else if (bd[ny][nx] === opp) s += '2';
+          else s += '0';
+        }
+        total += patternScore(s);
+      }
+      return total;
+    }
+
+    function combinedScore(bd, x, y, color, defWeight) {
+      return evaluatePoint(bd, x, y, color) + evaluatePoint(bd, x, y, 3 - color) * defWeight;
+    }
+
+    function bestByScore(bd, color, defWeight) {
+      var cands = candidates(bd), best = null, bestScore = -1;
+      for (var i = 0; i < cands.length; i++) {
+        var sc = combinedScore(bd, cands[i].x, cands[i].y, color, defWeight);
+        if (sc > bestScore) { bestScore = sc; best = cands[i]; }
+      }
+      return { move: best, score: bestScore };
+    }
+
+    function aiPickMove(color) {
+      var bd = board, opp = 3 - color;
+      if (moves.length === 0) return { x: 7, y: 7 };
+      var cands = candidates(bd), i, sc;
+
+      if (aiLevel === 'easy') {
+        // Win if possible, block an immediate five, otherwise play loosely near the action.
+        for (i = 0; i < cands.length; i++) if (evaluatePoint(bd, cands[i].x, cands[i].y, color) >= 10000000) return cands[i];
+        var blocks = [];
+        for (i = 0; i < cands.length; i++) if (evaluatePoint(bd, cands[i].x, cands[i].y, opp) >= 100000) blocks.push(cands[i]);
+        if (blocks.length && Math.random() < 0.9) return blocks[Math.floor(Math.random() * blocks.length)];
+        var scored = cands.map(function (c) {
+          return { c: c, s: combinedScore(bd, c.x, c.y, color, 0.35) * (0.55 + Math.random() * 0.9) };
+        }).sort(function (a, b) { return b.s - a.s; });
+        return scored[Math.floor(Math.random() * Math.min(4, scored.length))].c;
+      }
+
+      if (aiLevel === 'medium') {
+        return bestByScore(bd, color, 0.92).move;
+      }
+
+      // Hard: best heuristic move, refined by one-ply lookahead against the reply.
+      var ranked = cands.map(function (c) {
+        return { c: c, s: combinedScore(bd, c.x, c.y, color, 1.0) };
+      }).sort(function (a, b) { return b.s - a.s; });
+      var top = ranked.slice(0, 7), bestMove = top[0].c, bestVal = -Infinity;
+      for (i = 0; i < top.length; i++) {
+        var m = top[i].c;
+        bd[m.y][m.x] = color;
+        var val;
+        if (checkWinOn(bd, m.x, m.y, color)) val = 20000000;
+        else {
+          var reply = bestByScore(bd, opp, 1.0);
+          val = top[i].s - reply.score * 0.92;
+          // Reward creating a second threat the reply cannot cover.
+          var rest = bestByScoreExcluding(bd, color, m);
+          if (rest >= 100000) val += 60000;
+        }
+        bd[m.y][m.x] = EMPTY;
+        if (val > bestVal) { bestVal = val; bestMove = m; }
+      }
+      return bestMove;
+    }
+
+    function checkWinOn(bd, x, y, c) {
+      for (var d = 0; d < 4; d++) {
+        var dx = DIRS[d][0], dy = DIRS[d][1], n = 1, nx, ny;
+        nx = x + dx; ny = y + dy;
+        while (nx >= 0 && ny >= 0 && nx < N && ny < N && bd[ny][nx] === c) { n++; nx += dx; ny += dy; }
+        nx = x - dx; ny = y - dy;
+        while (nx >= 0 && ny >= 0 && nx < N && ny < N && bd[ny][nx] === c) { n++; nx -= dx; ny -= dy; }
+        if (n >= 5) return true;
+      }
+      return false;
+    }
+    function bestByScoreExcluding(bd, color, exclude) {
+      var cands = candidates(bd), best = 0;
+      for (var i = 0; i < cands.length; i++) {
+        if (cands[i].x === exclude.x && cands[i].y === exclude.y) continue;
+        var sc = evaluatePoint(bd, cands[i].x, cands[i].y, color);
+        if (sc > best) best = sc;
+      }
+      return best;
+    }
+
+    function maybeAiTurn() {
+      if (mode !== 'ai' || gameOver || current === playerColor) return;
+      aiThinking = true; renderStatus();
+      setTimeout(function () {
+        aiThinking = false;
+        if (mode !== 'ai' || gameOver || current === playerColor) {
+          renderStatus();
+          if (gameOver) showWinBanner(); // e.g. resigned while AI was thinking: revive becomes available now
+          return;
+        }
+        var mv = aiPickMove(current);
+        if (mv) placeMove(mv.x, mv.y, false);
+        renderStatus();
+      }, 420);
+    }
+
+    /* ================= Controls ================= */
+    function canUndo() {
+      if (!moves.length || aiThinking) return false;
+      if (mode === 'online') return false;
+      if (mode === 'ai') return moves.some(function (m) { return m.c === playerColor; });
+      return true;
+    }
+    function doUndo(silent) {
+      if (!canUndo()) return 0;
+      hideWinBanner(); gameOver = false; winner = 0; winCells = null;
+      if (mode === 'ai') {
+        // 往前兩步：電腦的一步 + 你的一步，回到你的回合。
+        // Always take back a full pair (the AI's move and yours) and hand
+        // the turn back to the player, whatever the last move was
+        // (normal play, resigning, or a draw).
+        var pops = 0;
+        while (moves.length && pops < 2) {
+          var m = moves.pop(); board[m.y][m.x] = EMPTY; pops++;
+        }
+        if (moves.length === 0 && playerColor === WHITE) {
+          // Empty board and the player is White: Black (AI) still opens.
+          current = BLACK;
+          renderAll();
+          maybeAiTurn();
+        } else {
+          current = playerColor;
+          renderAll();
+        }
+        return pops;
+      } else {
+        var m2 = moves.pop(); board[m2.y][m2.x] = EMPTY;
+        current = m2.c;
+      }
+      renderAll();
+      return 1;
+    }
+    $('btnUndo').addEventListener('click', function () {
+      if (mode === 'ai') openRevive();
+      else doUndo(false);
+    });
+    $('btnRevive').addEventListener('click', openRevive);
+
+    function doRestart(sendMsg) {
+      closeRevive();
+      hideWinBanner();
+      resetGame();
+      if (mode === 'online' && sendMsg && online.dc && online.dc.readyState === 'open') {
+        online.dc.send(JSON.stringify({ t: 'restart' }));
+      }
+    }
+    $('btnRestart').addEventListener('click', function () { doRestart(true); });
+    $('btnAgain').addEventListener('click', function () { doRestart(true); });
+
+    $('btnResign').addEventListener('click', function () {
+      if (gameOver) return;
+      var loser;
+      if (mode === 'ai') loser = playerColor;
+      else if (mode === 'online') loser = online.myColor;
+      else loser = current;
+      gameOver = true; winner = 3 - loser; winCells = null;
+      if (mode === 'online' && online.dc && online.dc.readyState === 'open') {
+        online.dc.send(JSON.stringify({ t: 'resign' }));
+      }
+      renderAll(); showWinBanner();
+    });
+
+    /* Mode / difficulty / side selectors */
+    function segWire(attr, fn) {
+      var btns = document.querySelectorAll('[data-' + attr + ']');
+      btns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          fn(b.getAttribute('data-' + attr));
+        });
+      });
+    }
+    function setPressed(attr, val) {
+      document.querySelectorAll('[data-' + attr + ']').forEach(function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-' + attr) === String(val) ? 'true' : 'false');
+      });
+    }
+    segWire('mode', function (v) {
+      mode = v;
+      $('aiPanel').classList.toggle('hidden', v !== 'ai');
+      $('onlinePanel').classList.toggle('hidden', v !== 'online');
+      $('localPanel').classList.toggle('hidden', v !== 'local');
+      if (v !== 'online') closeOnline();
+      closeRevive();
+      hideWinBanner(); resetGame();
+    });
+    segWire('level', function (v) { aiLevel = v; hideWinBanner(); resetGame(); });
+    segWire('side', function (v) { playerColor = parseInt(v, 10); hideWinBanner(); resetGame(); });
+
+    /* ================= Revive: 看選物復活 (Shopee affiliate) ================= */
+    /* Same 10 rotating links as the game site's 阿諾選物 section. */
+    var SHOP_LINKS = [
+      { name: '手機散熱器', url: 'https://s.shopee.tw/8AYZbjpM9g', price: 'NT$279' },
+      { name: '磁吸充電', url: 'https://s.shopee.tw/4LLr2j3YQ1', price: 'NT$433' },
+      { name: '藍牙耳機', url: 'https://s.shopee.tw/907gbKCbk9', price: 'NT$299' },
+      { name: '遊戲握把', url: 'https://s.shopee.tw/3g6AFYAApH', price: 'NT$168' },
+      { name: '陀螺收納盒', url: 'https://s.shopee.tw/LpiHRzmXV', price: 'NT$198' },
+      { name: '撲克牌', url: 'https://s.shopee.tw/7Ag2Q2Kw6M', price: 'NT$39' },
+      { name: '象棋', url: 'https://s.shopee.tw/2qX3G6Bo84', price: 'NT$489' },
+      { name: '五子棋', url: 'https://s.shopee.tw/3qPaRxcOXJ', price: 'NT$489' },
+      { name: 'GB 收納包', url: 'https://s.shopee.tw/80F9Pe7dET', price: 'NT$269' },
+      { name: '行動電源', url: 'https://s.shopee.tw/7fcJ13quGJ', price: 'NT$571' }
+    ];
+    var reviveIndex = Math.floor(Math.random() * SHOP_LINKS.length);
+    var reviveTimer = null, reviveEndsAt = 0;
+
+    function openRevive() {
+      if (mode !== 'ai' || !canUndo()) return;
+      var item = SHOP_LINKS[reviveIndex % SHOP_LINKS.length];
+      reviveIndex++;
+      $('reviveName').textContent = item.name;
+      $('revivePrice').textContent = item.price;
+      var link = $('reviveLink');
+      link.href = item.url;
+      link.classList.remove('counting');
+      link.textContent = '去蝦皮看選物，開始倒數';
+      link.setAttribute('aria-label', '在蝦皮看' + item.name + '（新分頁，分潤連結），點了開始 10 秒倒數');
+      $('reviveBarFill').style.width = '0%';
+      $('reviveOverlay').classList.add('show');
+    }
+    function closeRevive() {
+      if (reviveTimer) { clearInterval(reviveTimer); reviveTimer = null; }
+      $('reviveOverlay').classList.remove('show');
+    }
+    function reviveTick() {
+      var left = reviveEndsAt - Date.now();
+      if (left <= 0) {
+        closeRevive();
+        var pops = doUndo(false);
+        toast('復活成功，已往前悔 ' + pops + ' 步，輪到你了');
+        return;
+      }
+      var secs = Math.ceil(left / 1000);
+      $('reviveLink').textContent = '倒數 ' + secs + ' 秒後悔棋兩步…';
+      $('reviveBarFill').style.width = ((10000 - left) / 100) + '%';
+    }
+    $('reviveLink').addEventListener('click', function () {
+      if (reviveTimer) return;
+      this.classList.add('counting');
+      reviveEndsAt = Date.now() + 10000;
+      reviveTick();
+      reviveTimer = setInterval(reviveTick, 200);
+    });
+    $('btnReviveClose').addEventListener('click', closeRevive);
+    $('reviveOverlay').addEventListener('click', function (e) {
+      if (e.target === this) closeRevive();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeRevive();
+    });
+    /* Timers freeze while the Shopee tab/app is in front; settle the
+       countdown by timestamp as soon as the player comes back. */
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && reviveTimer) reviveTick();
+    });
+    window.addEventListener('focus', function () { if (reviveTimer) reviveTick(); });
+    window.addEventListener('pageshow', function () { if (reviveTimer) reviveTick(); });
+
+    /* ================= Toast ================= */
+    var toastTimer = null;
+    function toast(msg) {
+      var t = $('toast'); t.textContent = msg; t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2400);
+    }
+
+    /* ================= Online play (WebRTC, invite codes) ================= */
+    var online = { pc: null, dc: null, connected: false, myColor: BLACK, role: null };
+
+    function setConn(state, text) {
+      var chip = $('connChip');
+      chip.className = 'conn-chip' + (state === 'on' ? ' on' : state === 'off' ? ' off' : '');
+      $('connText').textContent = text;
+      online.connected = state === 'on';
+      renderStatus();
+    }
+    function encodeCode(obj) {
+      return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+    }
+    function decodeCode(str) {
+      return JSON.parse(decodeURIComponent(escape(atob(str.replace(/\s+/g, '')))));
+    }
+    function waitIceComplete(pc) {
+      return new Promise(function (resolve) {
+        if (pc.iceGatheringState === 'complete') { resolve(); return; }
+        var done = false;
+        function finish() { if (!done) { done = true; resolve(); } }
+        pc.addEventListener('icegatheringstatechange', function () {
+          if (pc.iceGatheringState === 'complete') finish();
+        });
+        setTimeout(finish, 5000);
+      });
+    }
+    function newPeer() {
+      closeOnline(true);
+      var pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] });
+      pc.onconnectionstatechange = function () {
+        if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          if (online.connected) { setConn('off', '連線已中斷'); toast('連線中斷，對方可能已離開'); }
+        }
+      };
+      online.pc = pc;
+      return pc;
+    }
+    function wireChannel(dc) {
+      online.dc = dc;
+      dc.onopen = function () {
+        setConn('on', online.role === 'host' ? '已連線 · 你執黑先手' : '已連線 · 你執白後手');
+        toast('連線成功，開始對弈！');
+        hideWinBanner(); resetGame();
+      };
+      dc.onclose = function () { if (online.connected) setConn('off', '連線已中斷'); };
+      dc.onmessage = function (ev) {
+        var msg;
+        try { msg = JSON.parse(ev.data); } catch (e) { return; }
+        if (msg.t === 'move') {
+          if (current === online.myColor) return; // out of turn safeguard
+          placeMove(msg.x, msg.y, true);
+        } else if (msg.t === 'restart') {
+          hideWinBanner(); resetGame(); toast('對方重新開始了對局');
+        } else if (msg.t === 'resign') {
+          gameOver = true; winner = online.myColor; winCells = null;
+          renderAll(); showWinBanner();
+        }
+      };
+    }
+    function closeOnline(keepStatus) {
+      try { if (online.dc) online.dc.close(); } catch (e) {}
+      try { if (online.pc) online.pc.close(); } catch (e) {}
+      online.dc = null; online.pc = null; online.connected = false;
+      if (!keepStatus) setConn('', '尚未連線');
+    }
+
+    $('btnCreate').addEventListener('click', function () {
+      if (!window.RTCPeerConnection) { toast('這個瀏覽器不支援線上連線'); return; }
+      online.role = 'host'; online.myColor = BLACK;
+      var pc = newPeer();
+      wireChannel(pc.createDataChannel('gomoku'));
+      setConn('', '產生邀請碼中…');
+      pc.createOffer().then(function (offer) { return pc.setLocalDescription(offer); })
+        .then(function () { return waitIceComplete(pc); })
+        .then(function () {
+          $('hostCodeOut').value = encodeCode({ sdp: pc.localDescription });
+          setConn('', '邀請碼已產生 · 等朋友回覆');
+          toast('邀請碼產生好了，傳給朋友吧');
+        })
+        .catch(function () { setConn('off', '產生失敗，請再試一次'); });
+    });
+
+    $('btnMakeAnswer').addEventListener('click', function () {
+      var code = $('guestCodeIn').value.trim();
+      if (!code) { toast('先貼上房主的邀請碼'); return; }
+      var data;
+      try { data = decodeCode(code); } catch (e) { toast('邀請碼格式不正確，請確認有完整複製'); return; }
+      online.role = 'guest'; online.myColor = WHITE;
+      var pc = newPeer();
+      pc.ondatachannel = function (ev) { wireChannel(ev.channel); };
+      setConn('', '產生回覆碼中…');
+      pc.setRemoteDescription(data.sdp).then(function () { return pc.createAnswer(); })
+        .then(function (ans) { return pc.setLocalDescription(ans); })
+        .then(function () { return waitIceComplete(pc); })
+        .then(function () {
+          $('answerOut').value = encodeCode({ sdp: pc.localDescription });
+          setConn('', '回覆碼已產生 · 等房主確認');
+          toast('回覆碼產生好了，傳回給房主');
+        })
+        .catch(function () { setConn('off', '產生失敗，請確認邀請碼是否正確'); });
+    });
+
+    $('btnApplyAnswer').addEventListener('click', function () {
+      var code = $('answerIn').value.trim();
+      if (!code) { toast('先貼上朋友的回覆碼'); return; }
+      if (!online.pc || online.role !== 'host') { toast('請先按「產生邀請碼」'); return; }
+      var data;
+      try { data = decodeCode(code); } catch (e) { toast('回覆碼格式不正確，請確認有完整複製'); return; }
+      setConn('', '連線中…');
+      online.pc.setRemoteDescription(data.sdp).catch(function () {
+        setConn('off', '連線失敗，請確認回覆碼是否正確');
+      });
+    });
+
+    function copyText(id, okMsg) {
+      var el = $(id);
+      if (!el.value) { toast('還沒有可複製的代碼'); return; }
+      function done() { toast(okMsg); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(el.value).then(done, function () { el.select(); document.execCommand('copy'); done(); });
+      } else { el.select(); document.execCommand('copy'); done(); }
+    }
+    $('btnCopyHost').addEventListener('click', function () { copyText('hostCodeOut', '邀請碼已複製'); });
+    $('btnCopyAnswer').addEventListener('click', function () { copyText('answerOut', '回覆碼已複製'); });
+
+    /* ================= Init ================= */
+    resetGame();
+    </script>
+  </body>
+</html>

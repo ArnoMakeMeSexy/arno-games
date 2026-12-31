@@ -1,0 +1,1218 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>觸控輪盤播放器</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      :root {
+        --page-bg: #ececf0;
+        --page-bg2: #d8d8e0;
+        --ink: #1c1c22;
+        --ink-dim: #5c5c66;
+        --card: #ffffff;
+        --card-line: #c9c9d2;
+        --accent: #1668d8;
+        --danger: #c62f3b;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page-bg: #17171b;
+          --page-bg2: #101013;
+          --ink: #f2f2f5;
+          --ink-dim: #a7a7b3;
+          --card: #26262c;
+          --card-line: #3d3d46;
+          --accent: #4aa3ff;
+        }
+      }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+        background: radial-gradient(120% 90% at 50% 0%, var(--page-bg) 0%, var(--page-bg2) 100%);
+        color: var(--ink);
+        min-height: 100vh;
+      }
+      .stage {
+        display: flex; flex-direction: column; align-items: center;
+        padding: 18px 12px 30px; gap: 18px;
+      }
+
+      /* ---------- iPod body ---------- */
+      .ipod {
+        width: min(94vw, 352px);
+        background: linear-gradient(155deg, #ffffff 0%, #e9e9ee 45%, #cfcfd8 80%, #bcbcc6 100%);
+        border: 1px solid #a9a9b4;
+        border-radius: 38px;
+        padding: 20px 20px 24px;
+        box-shadow: 0 24px 48px rgba(20, 20, 40, .28), 0 4px 10px rgba(20,20,40,.18), inset 0 1px 0 #fff, inset 0 -2px 6px rgba(0,0,0,.08);
+      }
+      .screen-bezel {
+        background: linear-gradient(180deg, #3a3a40, #17171a);
+        border-radius: 10px;
+        padding: 7px;
+        box-shadow: inset 0 1px 3px rgba(0,0,0,.7), 0 1px 0 rgba(255,255,255,.65);
+      }
+      .screen {
+        position: relative;
+        height: 276px;
+        background: #fdfdfd;
+        border-radius: 4px;
+        overflow: hidden;
+        color: #191920;
+        font-size: 15px;
+      }
+      .statusbar {
+        height: 26px;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 0 9px;
+        background: linear-gradient(180deg, #fbfbfc, #dedee4);
+        border-bottom: 1px solid #b9b9c2;
+        font-size: 12.5px; font-weight: 600;
+        position: relative; z-index: 5;
+      }
+      .statusbar .sb-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 75%; }
+      .sb-right { display: flex; align-items: center; gap: 6px; }
+      .sb-play { font-size: 10px; color: #44444e; width: 12px; text-align: center; }
+      .battery { width: 22px; height: 11px; border: 1.5px solid #6d6d78; border-radius: 3px; position: relative; flex: none; }
+      .battery::after { content: ""; position: absolute; right: -5px; top: 2px; width: 3px; height: 5px; background: #6d6d78; border-radius: 0 2px 2px 0; }
+      .battery i { position: absolute; inset: 1.5px; right: 6px; background: #58b368; border-radius: 1px; display: block; }
+
+      .view { position: absolute; top: 26px; left: 0; right: 0; bottom: 0; background: #fdfdfd; }
+      .list { height: 100%; overflow-y: auto; scrollbar-width: none; position: relative; }
+      .list::-webkit-scrollbar { display: none; }
+      .row {
+        height: 41px; display: flex; align-items: center; gap: 8px;
+        padding: 0 10px; border-bottom: 1px solid #eeeef2;
+        cursor: pointer; user-select: none; -webkit-user-select: none;
+      }
+      .row .row-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+      .row .row-count { font-size: 12px; color: #8a8a96; flex: none; }
+      .row .chev { color: #b5b5bf; font-weight: 700; flex: none; }
+      .row.sel { background: linear-gradient(180deg, #57a7f5, #1668d8); color: #fff; }
+      .row.sel .row-count, .row.sel .chev { color: #d7e9ff; }
+      .row .thumb { width: 30px; height: 30px; border-radius: 4px; object-fit: cover; flex: none; background: #e4e4ea; }
+      .row .notebox {
+        width: 30px; height: 30px; border-radius: 4px; flex: none;
+        background: linear-gradient(150deg, #d9d9e2, #b9b9c6);
+        display: flex; align-items: center; justify-content: center; color: #fff;
+      }
+      .row.sel .notebox { background: rgba(255,255,255,.25); }
+      .eq { display: none; align-items: flex-end; gap: 1.5px; height: 12px; flex: none; }
+      .eq i { width: 3px; background: #58b368; display: block; animation: eqb 0.9s ease-in-out infinite; }
+      .eq i:nth-child(2) { animation-delay: .25s; } .eq i:nth-child(3) { animation-delay: .5s; }
+      .row.is-playing .eq { display: flex; }
+      .row.sel .eq i { background: #fff; }
+      @keyframes eqb { 0%,100% { height: 4px; } 50% { height: 12px; } }
+      @media (prefers-reduced-motion: reduce) { .eq i { animation: none; height: 8px; } }
+      .empty { padding: 26px 20px; text-align: center; color: #8a8a96; font-size: 13.5px; line-height: 1.7; }
+
+      /* Now playing */
+      .np { padding: 10px 12px; display: flex; flex-direction: column; align-items: stretch; }
+      .art {
+        height: 138px; border-radius: 6px; position: relative; overflow: hidden;
+        background: linear-gradient(150deg, #48485a, #23232e 70%);
+        display: flex; align-items: center; justify-content: center; color: #9a9ab0;
+      }
+      .np-title { margin-top: 10px; font-weight: 700; font-size: 15.5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .np-sub { font-size: 12px; color: #8a8a96; text-align: center; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .np-prog { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 11px; color: #6d6d78; }
+      .np-prog .bar { flex: 1; height: 5px; background: #e2e2e9; border-radius: 3px; overflow: hidden; }
+      .np-prog .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #57a7f5, #1668d8); border-radius: 3px; }
+      .np-vol { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: #8a8a96; }
+      .vol-segs { flex: 1; display: flex; gap: 2px; }
+      .vol-segs i { flex: 1; height: 9px; background: #e2e2e9; border-radius: 2px; display: block; }
+      .vol-segs i.on { background: #57a7f5; }
+      .np-count { text-align: center; font-size: 11px; color: #a3a3ae; margin-top: 8px; }
+      .np-error { margin-top: 10px; background: #fdeeee; border: 1px solid #f0c4c4; border-radius: 8px; padding: 10px 12px; }
+      .np-error p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.6; color: #7a2027; }
+      .np-error-actions { display: flex; gap: 8px; }
+      .np-error-actions a, .np-error-actions button { flex: 1; text-align: center; font-size: 13px; font-weight: 700; padding: 8px 6px; border-radius: 8px; text-decoration: none; cursor: pointer; }
+      .np-error-actions a { background: #c62f3b; color: #fff; display: flex; align-items: center; justify-content: center; }
+      .np-error-actions button { background: #fff; color: #7a2027; border: 1px solid #e3b3b3; }
+
+      #ytHolder { position: absolute; z-index: 4; border-radius: 6px; overflow: hidden; background: #000; }
+      #ytHolder.on-art { top: 36px; left: 12px; right: 12px; height: 138px; }
+      #ytHolder.mini { bottom: 6px; right: 6px; width: 94px; height: 53px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+      #ytHolder iframe { width: 100% !important; height: 100% !important; display: block; border: 0; }
+      .yt-tap {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        background: rgba(8, 8, 14, .30); border: 0; padding: 0; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .yt-tap-btn {
+        width: 66px; height: 46px; border-radius: 11px;
+        background: rgba(18, 18, 22, .88);
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 4px 14px rgba(0,0,0,.35);
+      }
+      .yt-tap:active .yt-tap-btn { background: #d21f2c; }
+      .toast {
+        position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+        background: rgba(20,20,26,.88); color: #fff; font-size: 12.5px;
+        padding: 7px 14px; border-radius: 999px; z-index: 9; white-space: nowrap;
+        max-width: 92%; overflow: hidden; text-overflow: ellipsis;
+      }
+
+      /* ---------- Click wheel ---------- */
+      .wheel {
+        position: relative;
+        width: 258px; height: 258px;
+        margin: 24px auto 2px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 50% 38%, #ffffff 0%, #f1f1f4 55%, #dcdcE2 100%);
+        box-shadow: 0 3px 10px rgba(20,20,40,.22), inset 0 1px 0 #fff, inset 0 -3px 8px rgba(0,0,0,.10);
+        touch-action: none;
+        user-select: none; -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        cursor: pointer;
+      }
+      .w-label { position: absolute; color: #83838e; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+      .w-label.top { top: 12px; left: 0; right: 0; font-size: 14.5px; font-weight: 700; letter-spacing: 2.5px; }
+      .w-label.bottom { bottom: 11px; left: 0; right: 0; }
+      .w-label.left { left: 13px; top: 0; bottom: 0; }
+      .w-label.right { right: 13px; top: 0; bottom: 0; }
+      .w-label svg { display: block; }
+      .center-btn {
+        position: absolute; left: 50%; top: 50%;
+        width: 94px; height: 94px; margin: -47px 0 0 -47px;
+        border-radius: 50%; border: 0; padding: 0;
+        background: radial-gradient(circle at 50% 35%, #fdfdfd, #e3e3e9 75%, #d2d2da);
+        box-shadow: 0 2px 6px rgba(20,20,40,.20), inset 0 1px 0 #fff, inset 0 -2px 5px rgba(0,0,0,.08);
+        cursor: pointer;
+      }
+      .center-btn:active { background: radial-gradient(circle at 50% 35%, #f0f0f4, #d8d8e0); }
+
+      /* ---------- Management panel ---------- */
+      .panel { width: min(94vw, 352px); display: flex; flex-direction: column; gap: 10px; }
+      .panel-row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .pbtn {
+        flex: 1 1 auto; min-height: 44px; padding: 8px 12px;
+        border-radius: 12px; border: 1px solid var(--card-line);
+        background: var(--card); color: var(--ink);
+        font-size: 14px; font-weight: 600; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      }
+      .pbtn:active { transform: scale(.98); }
+      .pbtn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .pbtn.danger { color: var(--danger); }
+      .hint { font-size: 12.5px; line-height: 1.75; color: var(--ink-dim); margin: 0; }
+      .hint b { color: var(--ink); }
+
+      /* ---------- Sheet ---------- */
+      .sheet-backdrop {
+        position: fixed; inset: 0; z-index: 50;
+        background: rgba(12,12,18,.5);
+        display: flex; align-items: flex-end; justify-content: center;
+      }
+      @media (min-width: 560px) { .sheet-backdrop { align-items: center; } }
+      .sheet-card {
+        width: min(94vw, 400px); background: var(--card); color: var(--ink);
+        border-radius: 18px 18px 0 0; padding: 20px 18px calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      @media (min-width: 560px) { .sheet-card { border-radius: 18px; } }
+      .sheet-card h3 { margin: 0 0 6px; font-size: 17px; }
+      .sheet-card p.msg { margin: 0 0 12px; font-size: 14px; color: var(--ink-dim); line-height: 1.6; }
+      .sheet-card input[type="text"], .sheet-card input[type="url"] {
+        width: 100%; min-height: 46px; font-size: 16px; padding: 10px 12px;
+        border-radius: 10px; border: 1px solid var(--card-line);
+        background: transparent; color: var(--ink);
+      }
+      .sheet-err { color: var(--danger); font-size: 13px; min-height: 18px; margin: 6px 0 0; }
+      .sheet-actions { display: flex; gap: 10px; margin-top: 14px; }
+      .sheet-actions button { flex: 1; min-height: 46px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; border: 1px solid var(--card-line); background: transparent; color: var(--ink); }
+      .sheet-actions button.ok { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .sheet-actions button.ok.danger { background: var(--danger); border-color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <main class="stage">
+      <div class="ipod" aria-label="觸控輪盤播放器">
+        <div class="screen-bezel">
+          <div class="screen">
+            <div class="statusbar">
+              <span class="sb-title" id="sbTitle">音樂</span>
+              <span class="sb-right"><span class="sb-play" id="sbPlay"></span><span class="battery"><i></i></span></span>
+            </div>
+
+            <div class="view" id="viewMenu"><div class="list" id="menuList"></div></div>
+
+            <div class="view" id="viewList" hidden><div class="list" id="songList"></div></div>
+
+            <div class="view" id="viewNow" hidden>
+              <div class="np">
+                <div class="art" id="artBox">
+                  <svg width="52" height="52" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.2c0-.4.26-.76.64-.89l10-3A1 1 0 0 1 19.6 2.4v13.1a3 3 0 1 1-2-2.83V6.1L9 8.68v9.82Z" fill="currentColor"/></svg>
+                </div>
+                <div class="np-error" id="npError" hidden>
+                  <p id="npErrorMsg"></p>
+                  <div class="np-error-actions">
+                    <a id="npErrorLink" href="https://www.youtube.com/" target="_blank" rel="noopener">在 YouTube 開啟</a>
+                    <button type="button" id="npErrorNext">下一首</button>
+                  </div>
+                </div>
+                <div class="np-title" id="npTitle">尚未播放</div>
+                <div class="np-sub" id="npSub">用輪盤選一首歌，按中央按鈕播放</div>
+                <div class="np-prog">
+                  <span id="npCur">0:00</span>
+                  <div class="bar"><div class="bar-fill" id="npFill"></div></div>
+                  <span id="npDur">0:00</span>
+                </div>
+                <div class="np-vol">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M16 8.8a4.5 4.5 0 0 1 0 6.4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+                  <div class="vol-segs" id="volSegs"></div>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M15.5 8.5a5.5 5.5 0 0 1 0 7M18.2 6a9.4 9.4 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+                </div>
+                <div class="np-count" id="npCount"></div>
+              </div>
+            </div>
+
+            <div id="ytHolder" class="on-art" hidden><iframe id="ytFrame" title="YouTube 播放器" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe><button type="button" id="ytTap" class="yt-tap" aria-label="播放這首歌" hidden><span class="yt-tap-btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg></span></button></div>
+            <div class="toast" id="toast" hidden></div>
+          </div>
+        </div>
+
+        <div class="wheel" id="wheel" role="application" aria-label="觸控輪盤：沿圓周滑動選歌">
+          <span class="w-label top">MENU</span>
+          <span class="w-label left"><svg width="21" height="15" viewBox="0 0 22 16" fill="#83838e" aria-hidden="true"><path d="M4 2v12H2V2h2Zm14.6 1.1v9.8c0 .8-.9 1.3-1.6.9L8.6 8.9a1.05 1.05 0 0 1 0-1.8l8.4-4.9c.7-.4 1.6.1 1.6.9Z"/></svg></span>
+          <span class="w-label right"><svg width="21" height="15" viewBox="0 0 22 16" fill="#83838e" aria-hidden="true"><path d="M18 2v12h2V2h-2ZM3.4 3.1v9.8c0 .8.9 1.3 1.6.9l8.4-4.9a1.05 1.05 0 0 0 0-1.8L5 2.2c-.7-.4-1.6.1-1.6.9Z"/></svg></span>
+          <span class="w-label bottom"><svg width="19" height="15" viewBox="0 0 20 16" fill="#83838e" aria-hidden="true"><path d="M2.5 2.2v11.6c0 .8.9 1.3 1.6.9l7-4.9a1.05 1.05 0 0 0 0-1.7l-7-5c-.7-.5-1.6 0-1.6.9Z"/><path d="M13.5 2h2.2v12h-2.2zM17 2h2.2v12H17z"/></svg></span>
+          <button class="center-btn" id="centerBtn" aria-label="中央按鈕：確認／播放暫停"></button>
+        </div>
+      </div>
+
+      <section class="panel" id="panel" aria-label="清單管理"></section>
+
+      <p class="hint">
+        <b>輪盤操作：</b>手指（或滑鼠）沿著圓圈滑動旋轉選歌，順時針往下、逆時針往上；中央按鈕確認，MENU 回上一層，左右切換上一首／下一首，下方播放／暫停。在「正在播放」畫面旋轉輪盤可以調整音量。也可以用鍵盤方向鍵與 Enter 操作。<br />
+        <b>廣告說明：</b>YouTube 歌曲透過官方播放器播放，是否出現廣告由 YouTube 決定；自己加入的音檔完全沒有廣告。音檔與清單會保存在這台裝置的瀏覽器裡，清除瀏覽資料會一併刪除。
+      </p>
+    </main>
+
+    <div class="sheet-backdrop" id="sheet" hidden>
+      <form class="sheet-card" id="sheetForm">
+        <h3 id="sheetTitle"></h3>
+        <p class="msg" id="sheetMsg" hidden></p>
+        <input id="sheetInput" type="text" autocomplete="off" />
+        <p class="sheet-err" id="sheetErr"></p>
+        <div class="sheet-actions">
+          <button type="button" id="sheetCancel">取消</button>
+          <button type="submit" class="ok" id="sheetOk">確定</button>
+        </div>
+      </form>
+    </div>
+
+    <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus" multiple hidden />
+    <audio id="audioEl" preload="metadata"></audio>
+
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script>
+    "use strict";
+    /* ================= State ================= */
+    var LS_KEY = "clickwheel-player-v1";
+    var DB = { playlists: [], volume: 80 };
+    function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+    function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); } catch (e) {} }
+    function load() {
+      try {
+        var raw = localStorage.getItem(LS_KEY);
+        if (raw) { var p = JSON.parse(raw); if (p && Array.isArray(p.playlists)) { DB = p; return; } }
+      } catch (e) {}
+      DB = { playlists: [{ id: uid(), name: "我的最愛", songs: [] }], volume: 80 };
+      save();
+    }
+    function findPl(id) { for (var i = 0; i < DB.playlists.length; i++) if (DB.playlists[i].id === id) return DB.playlists[i]; return null; }
+
+    /* ================= IndexedDB for audio files ================= */
+    var idbPromise = null;
+    function idbOpen() {
+      if (!idbPromise) {
+        idbPromise = new Promise(function (res, rej) {
+          var r = indexedDB.open("clickwheel-files", 1);
+          r.onupgradeneeded = function () { r.result.createObjectStore("files"); };
+          r.onsuccess = function () { res(r.result); };
+          r.onerror = function () { rej(r.error); };
+        });
+      }
+      return idbPromise;
+    }
+    function idbPut(id, blob) {
+      return idbOpen().then(function (db) {
+        return new Promise(function (res, rej) {
+          var tx = db.transaction("files", "readwrite");
+          tx.objectStore("files").put(blob, id);
+          tx.oncomplete = function () { res(); };
+          tx.onerror = function () { rej(tx.error); };
+        });
+      });
+    }
+    function idbGet(id) {
+      return idbOpen().then(function (db) {
+        return new Promise(function (res, rej) {
+          var rq = db.transaction("files", "readonly").objectStore("files").get(id);
+          rq.onsuccess = function () { res(rq.result || null); };
+          rq.onerror = function () { rej(rq.error); };
+        });
+      });
+    }
+    function idbDel(id) {
+      return idbOpen().then(function (db) {
+        return new Promise(function (res) {
+          var tx = db.transaction("files", "readwrite");
+          tx.objectStore("files").delete(id);
+          tx.oncomplete = function () { res(); };
+          tx.onerror = function () { res(); };
+        });
+      });
+    }
+    var objUrls = {};
+    function objUrl(fileId, blob) {
+      if (!objUrls[fileId]) objUrls[fileId] = URL.createObjectURL(blob);
+      return objUrls[fileId];
+    }
+
+    /* ================= DOM ================= */
+    var $ = function (id) { return document.getElementById(id); };
+    var menuListEl = $("menuList"), songListEl = $("songList"), panelEl = $("panel");
+    var audio = $("audioEl");
+    var toastTimer = null;
+    function toast(msg) {
+      var t = $("toast"); t.textContent = msg; t.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+    }
+
+    /* ================= Navigation state ================= */
+    var view = "menu";           // menu | list | now
+    var browsePlId = null;       // playlist open in list view
+    var selMenu = 0, selList = 0;
+    var playing = { plId: null, index: -1 };
+    var mode = null;             // 'yt' | 'file' | null
+    var nowBackView = "menu";    // where MENU goes from now-playing
+
+    function menuItems() {
+      var items = [];
+      if (playing.plId) items.push({ kind: "now", label: "正在播放" });
+      DB.playlists.forEach(function (p) { items.push({ kind: "pl", id: p.id, label: p.name, count: p.songs.length }); });
+      items.push({ kind: "add", label: "＋ 新增播放清單" });
+      return items;
+    }
+    function clampSel() {
+      var mi = menuItems();
+      selMenu = Math.max(0, Math.min(selMenu, mi.length - 1));
+      var pl = findPl(browsePlId);
+      if (pl) selList = Math.max(0, Math.min(selList, pl.songs.length - 1)); else selList = 0;
+    }
+
+    function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+    function scrollSelIntoView(container, rowEl) {
+      if (!rowEl) return;
+      var top = rowEl.offsetTop, h = rowEl.offsetHeight, ch = container.clientHeight;
+      if (top < container.scrollTop) container.scrollTop = top;
+      else if (top + h > container.scrollTop + ch) container.scrollTop = top + h - ch;
+    }
+
+    function renderMenu() {
+      var items = menuItems(), html = "";
+      if (!DB.playlists.length && !playing.plId) {
+        html += '<div class="empty">還沒有播放清單。<br>用下方按鈕新增，或在清單裡選「新增播放清單」。</div>';
+      }
+      items.forEach(function (it, i) {
+        var sel = i === selMenu ? " sel" : "";
+        if (it.kind === "now") {
+          html += '<div class="row' + sel + '" data-i="' + i + '"><span class="eq"><i></i><i></i><i></i></span><span class="row-label">正在播放</span><span class="chev">›</span></div>';
+        } else if (it.kind === "pl") {
+          html += '<div class="row' + sel + '" data-i="' + i + '"><span class="row-label">' + esc(it.label) + '</span><span class="row-count">' + it.count + ' 首</span><span class="chev">›</span></div>';
+        } else {
+          html += '<div class="row' + sel + '" data-i="' + i + '"><span class="row-label">' + esc(it.label) + '</span></div>';
+        }
+      });
+      menuListEl.innerHTML = html;
+      scrollSelIntoView(menuListEl, menuListEl.children[selMenu]);
+    }
+
+    var NOTE_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.2c0-.4.26-.76.64-.89l10-3A1 1 0 0 1 19.6 2.4v13.1a3 3 0 1 1-2-2.83V6.1L9 8.68v9.82Z"/></svg>';
+    function renderList() {
+      var pl = findPl(browsePlId), html = "";
+      if (!pl) { songListEl.innerHTML = '<div class="empty">清單不存在。</div>'; return; }
+      if (!pl.songs.length) {
+        html += '<div class="empty">這個清單還沒有歌曲。<br>用下方按鈕貼上 YouTube 連結，或加入自己的音檔。</div>';
+      }
+      pl.songs.forEach(function (s, i) {
+        var sel = i === selList ? " sel" : "";
+        var isP = playing.plId === pl.id && playing.index === i ? " is-playing" : "";
+        var art = s.type === "yt"
+          ? '<img class="thumb" src="https://i.ytimg.com/vi/' + encodeURIComponent(s.videoId) + '/hqdefault.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
+          : '<span class="notebox">' + NOTE_SVG + '</span>';
+        html += '<div class="row' + sel + isP + '" data-i="' + i + '">' + art + '<span class="row-label">' + esc(s.title) + '</span><span class="eq"><i></i><i></i><i></i></span></div>';
+      });
+      songListEl.innerHTML = html;
+      scrollSelIntoView(songListEl, songListEl.querySelectorAll(".row")[selList]);
+    }
+
+    function currentSong() {
+      var pl = findPl(playing.plId);
+      return pl ? (pl.songs[playing.index] || null) : null;
+    }
+    function fmt(t) {
+      if (!isFinite(t) || t == null || t < 0) t = 0;
+      t = Math.floor(t);
+      return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2);
+    }
+    function renderNow() {
+      var s = currentSong(), pl = findPl(playing.plId);
+      $("npTitle").textContent = s ? s.title : "尚未播放";
+      $("npSub").textContent = s ? (s.type === "yt" ? ((s.author || (pl ? pl.name : "")) + " · YouTube") : (pl ? pl.name : "") + " · 我的音檔") : "用輪盤選一首歌，按中央按鈕播放";
+      $("npCount").textContent = s && pl ? "第 " + (playing.index + 1) + " 首，共 " + pl.songs.length + " 首" : "";
+      var segs = "";
+      var filled = Math.round(DB.volume / 100 * 16);
+      for (var i = 0; i < 16; i++) segs += '<i class="' + (i < filled ? "on" : "") + '"></i>';
+      $("volSegs").innerHTML = segs;
+      updateProgress();
+    }
+    function updateProgress() {
+      var cur = 0, dur = 0;
+      if (mode === "file") { cur = audio.currentTime || 0; dur = audio.duration || 0; }
+      else if (mode === "yt") {
+        if (ytApiReady && ytApiPlayer) {
+          try {
+            var ac = ytApiPlayer.getCurrentTime(), ad = ytApiPlayer.getDuration();
+            if (typeof ac === "number") ytCur = ac;
+            if (typeof ad === "number" && ad > 0) ytDur = ad;
+          } catch (e) {}
+          var cs = currentSong();
+          if (cs && cs.type === "yt" && isPlaceholderTitle(cs.title)) syncTitleFromPlayer();
+        }
+        cur = ytCur || 0; dur = ytDur || 0;
+      }
+      $("npCur").textContent = fmt(cur);
+      $("npDur").textContent = fmt(dur);
+      $("npFill").style.width = dur > 0 ? Math.min(100, cur / dur * 100) + "%" : "0%";
+    }
+    function renderStatus() {
+      var title = "音樂";
+      if (view === "list") { var pl = findPl(browsePlId); title = pl ? pl.name : "清單"; }
+      if (view === "now") title = "正在播放";
+      $("sbTitle").textContent = title;
+      $("sbPlay").textContent = isPlaying() ? "▶" : (mode ? "❚❚" : "");
+    }
+    function renderPanel() {
+      var h = "";
+      if (view === "menu") {
+        h += '<div class="panel-row"><button class="pbtn primary" data-act="addPlaylist">＋ 新增播放清單</button></div>';
+        var it = menuItems()[selMenu];
+        if (it && it.kind === "pl") {
+          h += '<div class="panel-row"><button class="pbtn" data-act="renamePlaylist">改名「' + esc(it.label) + '」</button><button class="pbtn danger" data-act="deletePlaylist">刪除清單</button></div>';
+        }
+      } else if (view === "list") {
+        h += '<div class="panel-row"><button class="pbtn primary" data-act="addYt">＋ YouTube 歌曲</button><button class="pbtn primary" data-act="addFile">＋ 加入音檔</button></div>';
+        var pl = findPl(browsePlId);
+        if (pl && pl.songs.length) h += '<div class="panel-row"><button class="pbtn" data-act="renameSong">選取歌曲改名</button><button class="pbtn danger" data-act="deleteSong">刪除選取的歌曲</button></div>';
+        if (pl) h += '<div class="panel-row"><button class="pbtn" data-act="renamePlaylist">清單改名</button><button class="pbtn danger" data-act="deletePlaylist">刪除清單</button></div>';
+      } else {
+        h += '<div class="panel-row"><button class="pbtn" data-act="prev">⏮ 上一首</button><button class="pbtn" data-act="toggle">播放／暫停</button><button class="pbtn" data-act="next">下一首 ⏭</button></div>';
+        var s = currentSong();
+        if (s) h += '<div class="panel-row"><button class="pbtn danger" data-act="deleteSongPlaying">刪除目前這首歌</button></div>';
+      }
+      panelEl.innerHTML = h;
+    }
+    function renderAll() { clampSel(); renderMenu(); renderList(); renderNow(); renderStatus(); renderPanel(); updateYtHolder(); renderErrorBox(); }
+
+    function setView(v) {
+      view = v;
+      $("viewMenu").hidden = v !== "menu";
+      $("viewList").hidden = v !== "list";
+      $("viewNow").hidden = v !== "now";
+      renderAll();
+    }
+
+    /* ================= YouTube player ================= */
+    /* Layered playback strategy. The embed iframe stays hand-authored in
+       the HTML with referrerpolicy + widget_referrer so YouTube accepts
+       the embed (a missing Referer is what caused error 153). On top of
+       that existing iframe we attach the official YT IFrame API — passing
+       the iframe's own id, so the element (and its referrerpolicy) is
+       kept — and fall back to raw postMessage widget commands when the
+       API is unavailable. Every play request is issued synchronously
+       inside the user's tap handler, and a watchdog retries with a muted
+       start (the one autoplay form iOS never blocks) and restores sound
+       once playback begins; if even that is refused, the overlay is
+       removed so the video's own play button can be tapped directly. */
+    /* ---- Song title lookup ----
+       A YouTube song starts life with the placeholder title "YouTube 影片".
+       Three independent channels replace it with the real title, because any
+       single one can be refused by the hosting environment:
+       1. fetch() to YouTube oEmbed, falling back to the noembed proxy;
+       2. the playing player's own getVideoData() (works whenever playback
+          works, since it travels over the iframe postMessage channel);
+       3. a manual rename from the management panel. Channel 1 is retried
+          on every app start for songs still showing the placeholder. */
+    function isPlaceholderTitle(t) { return !t || t === "YouTube 影片"; }
+    function applySongMeta(song, title, author) {
+      if (!song) return;
+      var changed = false;
+      if (title && song.title !== title) { song.title = title; changed = true; }
+      if (author && song.author !== author) { song.author = author; changed = true; }
+      if (changed) { save(); renderAll(); }
+    }
+    var ytTitlePending = {}, ytTitleTried = {};
+    function fetchYtTitle(song, force) {
+      if (!song || song.type !== "yt") return;
+      if (ytTitlePending[song.id]) return;
+      if (ytTitleTried[song.id] && !force) return;
+      ytTitleTried[song.id] = true;
+      ytTitlePending[song.id] = true;
+      var watchUrl = "https://www.youtube.com/watch?v=" + encodeURIComponent(song.videoId);
+      var urls = [
+        "https://www.youtube.com/oembed?url=" + encodeURIComponent(watchUrl) + "&format=json",
+        "https://noembed.com/embed?url=" + encodeURIComponent(watchUrl)
+      ];
+      var i = 0;
+      function next() {
+        if (i >= urls.length) { delete ytTitlePending[song.id]; return; }
+        var u = urls[i++];
+        fetch(u).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          if (j && j.title) { applySongMeta(song, j.title, j.author_name); delete ytTitlePending[song.id]; }
+          else next();
+        }).catch(function () { next(); });
+      }
+      next();
+    }
+    function backfillYtTitles() {
+      DB.playlists.forEach(function (p) {
+        p.songs.forEach(function (s) { if (s.type === "yt" && isPlaceholderTitle(s.title)) fetchYtTitle(s); });
+      });
+    }
+    function syncTitleFromPlayer() {
+      if (!ytApiReady || !ytApiPlayer) return;
+      try {
+        var d = ytApiPlayer.getVideoData();
+        if (!d || !d.title) return;
+        var s = currentSong();
+        if (!s || s.type !== "yt") return;
+        if (d.video_id && d.video_id !== s.videoId) return;
+        applySongMeta(s, d.title, d.author);
+      } catch (e) {}
+    }
+
+    var ytState = -1;            // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
+    var ytWidgetReady = false, ytSrcId = null, ytError = false, ytBlocked = false;
+    var ytCur = 0, ytDur = 0, ytListenTimer = null, ytWantPlay = false;
+    var ytApiPlayer = null, ytApiReady = false, ytRescued = false, ytWatchTimer = null;
+    var ytFrame = $("ytFrame");
+    var YT_ORIGIN = "https://www.youtube.com";
+    function ytSetVol() {
+      if (ytApiReady && ytApiPlayer) {
+        try {
+          ytApiPlayer.setVolume(DB.volume);
+          if (DB.volume > 0) ytApiPlayer.unMute(); else ytApiPlayer.mute();
+        } catch (e) {}
+        return;
+      }
+      ytCommand("setVolume", [DB.volume]);
+      if (DB.volume > 0) ytCommand("unMute"); else ytCommand("mute");
+    }
+    function attachYtApi() {
+      if (ytApiPlayer || !ytSrcId) return;
+      if (!window.YT || !YT.Player) return;
+      try {
+        ytApiPlayer = new YT.Player("ytFrame", {
+          events: {
+            onReady: function () {
+              ytApiReady = true;
+              try {
+                var f = ytApiPlayer.getIframe();
+                if (f && f !== ytFrame) {
+                  f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+                  f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; web-share");
+                  ytFrame = f;
+                }
+              } catch (e) {}
+              ytSetVol();
+              syncTitleFromPlayer();
+              try {
+                var d = ytApiPlayer.getVideoData();
+                if (ytSrcId && (!d || d.video_id !== ytSrcId)) {
+                  if (ytWantPlay) ytApiPlayer.loadVideoById(ytSrcId);
+                  else ytApiPlayer.cueVideoById(ytSrcId);
+                } else if (ytWantPlay) ytApiPlayer.playVideo();
+              } catch (e) { if (ytWantPlay) ytPlay(); }
+            },
+            onStateChange: function (ev) { syncTitleFromPlayer(); ytApplyState(ev.data); },
+            onError: function (ev) { showYtError(ev.data); }
+          }
+        });
+      } catch (e) { ytApiPlayer = null; }
+    }
+    var ytApiPollTimer = null;
+    function armApiPoll() {
+      if (ytApiPlayer || ytApiPollTimer) return;
+      var tries = 0;
+      ytApiPollTimer = setInterval(function () {
+        tries++;
+        attachYtApi();
+        if (ytApiPlayer || tries > 40) { clearInterval(ytApiPollTimer); ytApiPollTimer = null; }
+      }, 500);
+    }
+    window.onYouTubeIframeAPIReady = function () { attachYtApi(); };
+    function ytEmbedSrc(videoId) {
+      var src = "https://www.youtube.com/embed/" + encodeURIComponent(videoId) +
+        "?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&autoplay=1";
+      if (window.location && /^https?:$/.test(window.location.protocol)) {
+        src += "&origin=" + encodeURIComponent(window.location.protocol + "//" + window.location.host);
+        src += "&widget_referrer=" + encodeURIComponent(window.location.href);
+      }
+      return src;
+    }
+    function ytPost(msg) {
+      try {
+        if (ytFrame.contentWindow) ytFrame.contentWindow.postMessage(JSON.stringify(msg), YT_ORIGIN);
+      } catch (e) {}
+    }
+    function ytCommand(func, args) { ytPost({ event: "command", func: func, args: args || [] }); }
+    function ytStartListening() {
+      ytPost({ event: "listening", id: "ytFrame", channel: "widget" });
+    }
+    function ytArmListener() {
+      clearInterval(ytListenTimer);
+      var tries = 0;
+      ytListenTimer = setInterval(function () {
+        tries++;
+        ytStartListening();
+        if (ytWidgetReady && !ytApiReady) {
+          ytCommand("setVolume", [DB.volume]);
+          if (DB.volume > 0) ytCommand("unMute"); else ytCommand("mute");
+          if (ytWantPlay) ytCommand("playVideo");
+        }
+        if (ytWidgetReady || tries > 24) clearInterval(ytListenTimer);
+      }, 400);
+    }
+    ytFrame.addEventListener("load", function () {
+      if (ytSrcId) { ytStartListening(); ytArmListener(); attachYtApi(); armApiPoll(); }
+    });
+    window.addEventListener("message", function (e) {
+      if (e.origin !== YT_ORIGIN) return;
+      var d = e.data;
+      if (typeof d === "string") { try { d = JSON.parse(d); } catch (err) { return; } }
+      if (!d || typeof d !== "object") return;
+      if (mode !== "yt") return;
+      if (d.event === "onReady") {
+        ytWidgetReady = true;
+        ytCommand("setVolume", [DB.volume]);
+        if (DB.volume > 0) ytCommand("unMute");
+        if (ytWantPlay) ytCommand("playVideo");
+        renderStatus();
+      } else if (d.event === "infoDelivery" && d.info) {
+        ytWidgetReady = true;
+        if (typeof d.info.currentTime === "number") ytCur = d.info.currentTime;
+        if (typeof d.info.duration === "number" && d.info.duration > 0) ytDur = d.info.duration;
+        if (typeof d.info.playerState === "number") ytApplyState(d.info.playerState);
+        updateProgress();
+      } else if (d.event === "onStateChange") {
+        ytApplyState(d.info);
+      } else if (d.event === "onError") {
+        showYtError(d.info);
+      }
+    });
+    function ytApplyState(st) {
+      var was = ytState;
+      ytState = st;
+      if (st === 1) {
+        clearYtError();
+        syncTitleFromPlayer();
+        ytWantPlay = false;
+        if (ytBlocked) { ytBlocked = false; updateYtHolder(); renderErrorBox(); }
+        if (ytRescued) {
+          ytRescued = false;
+          var stillMuted = false;
+          ytSetVol();
+          if (ytApiReady && ytApiPlayer) { try { stillMuted = !!ytApiPlayer.isMuted(); } catch (e) {} }
+          if (stillMuted) toast("已先靜音播放，按中央按鈕開啟聲音");
+        }
+      }
+      if (st === 0 && was !== 0) { renderStatus(); renderYtTap(); stepTrack(1); return; }
+      renderStatus(); renderYtTap();
+    }
+    function startYtWatchdog() {
+      clearTimeout(ytWatchTimer);
+      ytWatchTimer = setTimeout(function () {
+        if (mode !== "yt" || ytError || !ytWantPlay) return;
+        if (ytState === 1 || ytState === 3) return;
+        // Muted start: the one form of autoplay iOS never blocks. Sound is
+        // restored in ytApplyState as soon as playback actually begins.
+        ytRescued = true;
+        if (ytApiReady && ytApiPlayer) { try { ytApiPlayer.mute(); ytApiPlayer.playVideo(); } catch (e) {} }
+        else { ytCommand("mute"); ytCommand("playVideo"); }
+        ytWatchTimer = setTimeout(function () {
+          if (mode !== "yt" || ytError) return;
+          if (ytState === 1 || ytState === 3) return;
+          showYtBlocked();
+        }, 2200);
+      }, 1600);
+    }
+    function showYtBlocked() {
+      ytBlocked = true;
+      var s = currentSong();
+      $("npErrorMsg").textContent = "影片已載入，但這個瀏覽環境擋下了自動播放。請直接點影片畫面中央的播放鍵播放；如果點了會跳去 YouTube，請改用下方按鈕在 YouTube 開啟這首歌。";
+      $("npErrorLink").href = (s && s.type === "yt")
+        ? "https://www.youtube.com/watch?v=" + encodeURIComponent(s.videoId)
+        : "https://www.youtube.com/";
+      updateYtHolder(); renderErrorBox();
+    }
+    function loadYtVideo(videoId) {
+      ytError = false; ytBlocked = false; ytRescued = false;
+      ytState = -1; ytCur = 0; ytDur = 0;
+      ytWantPlay = true;
+      if (ytApiReady && ytApiPlayer && ytSrcId) {
+        ytSrcId = videoId;
+        try {
+          if (DB.volume > 0) ytApiPlayer.unMute();
+          ytApiPlayer.setVolume(DB.volume);
+          ytApiPlayer.loadVideoById(videoId);
+        } catch (e) { ytFrame.src = ytEmbedSrc(videoId); }
+        startYtWatchdog();
+        renderYtTap();
+        return;
+      }
+      ytWidgetReady = false;
+      ytSrcId = videoId;
+      ytFrame.src = ytEmbedSrc(videoId);
+      attachYtApi(); armApiPoll();
+      startYtWatchdog();
+      renderYtTap();
+    }
+    function ytPlay() {
+      ytWantPlay = true;
+      if (ytBlocked) { ytBlocked = false; renderErrorBox(); }
+      if (ytApiReady && ytApiPlayer) {
+        try {
+          if (DB.volume > 0) ytApiPlayer.unMute();
+          ytApiPlayer.setVolume(DB.volume);
+          ytApiPlayer.playVideo();
+        } catch (e) {}
+      } else if (ytWidgetReady) {
+        ytCommand("unMute"); ytCommand("setVolume", [DB.volume]); ytCommand("playVideo");
+      } else if (ytSrcId) {
+        ytFrame.src = ytEmbedSrc(ytSrcId);
+        ytStartListening(); ytArmListener(); attachYtApi(); armApiPoll();
+      }
+      startYtWatchdog();
+      renderYtTap();
+    }
+    function ytPause() {
+      ytWantPlay = false;
+      clearTimeout(ytWatchTimer);
+      if (ytApiReady && ytApiPlayer) { try { ytApiPlayer.pauseVideo(); return; } catch (e) {} }
+      ytCommand("pauseVideo");
+    }
+    function ytClear() {
+      clearInterval(ytListenTimer);
+      clearTimeout(ytWatchTimer);
+      if (ytApiPlayer) { try { ytApiPlayer.stopVideo(); } catch (e) {} ytApiPlayer = null; ytApiReady = false; }
+      ytSrcId = null; ytState = -1; ytWidgetReady = false; ytWantPlay = false;
+      ytError = false; ytBlocked = false; ytRescued = false;
+      ytCur = 0; ytDur = 0;
+      try { ytFrame.src = "about:blank"; } catch (e) {}
+    }
+    function renderYtTap() {
+      var show = mode === "yt" && view === "now" && !ytError && !ytBlocked && ytState !== 1 && ytState !== 3;
+      $("ytTap").hidden = !show;
+    }
+    $("ytTap").addEventListener("click", function () { ytPlay(); });
+    function showYtError(code) {
+      ytError = true;
+      ytBlocked = false;
+      var s = currentSong();
+      var msg;
+      if (code === 101 || code === 150) msg = "這支影片不允許在其他播放器裡面播放。";
+      else if (code === 100) msg = "找不到這支影片，可能已被刪除或設為私人。";
+      else msg = "YouTube 播放器在目前的瀏覽環境無法播放（錯誤 " + (code || 153) + "）。";
+      $("npErrorMsg").textContent = msg + "可以改用 YouTube 開啟這首歌，或直接換下一首。";
+      $("npErrorLink").href = (s && s.type === "yt")
+        ? "https://www.youtube.com/watch?v=" + encodeURIComponent(s.videoId)
+        : "https://www.youtube.com/";
+      updateYtHolder(); renderErrorBox();
+      toast("YouTube 播放失敗");
+    }
+    function clearYtError() {
+      if (!ytError) return;
+      ytError = false;
+      updateYtHolder(); renderErrorBox();
+    }
+    function renderErrorBox() {
+      var show = (ytError || ytBlocked) && view === "now";
+      $("npError").hidden = !show;
+      $("artBox").style.display = show ? "none" : "";
+    }
+    $("npErrorNext").addEventListener("click", function () { stepTrack(1); });
+    function updateYtHolder() {
+      var h = $("ytHolder");
+      if (mode !== "yt" || ytError) { h.hidden = true; renderYtTap(); return; }
+      h.hidden = false;
+      h.className = view === "now" ? "on-art" : "mini";
+      renderYtTap();
+    }
+
+    /* ================= Playback ================= */
+    function isPlaying() {
+      if (mode === "file") return !audio.paused && !audio.ended;
+      if (mode === "yt") return ytState === 1;
+      return false;
+    }
+    function stopEngines() {
+      try { audio.pause(); } catch (e) {}
+      ytPause();
+    }
+    function playTrack(plId, idx, stayView) {
+      var pl = findPl(plId); if (!pl) return;
+      var song = pl.songs[idx]; if (!song) return;
+      playing = { plId: plId, index: idx };
+      if (song.type === "yt") {
+        try { audio.pause(); } catch (e) {}
+        mode = "yt";
+        loadYtVideo(song.videoId);
+      } else {
+        ytPause();
+        mode = "file";
+        idbGet(song.fileId).then(function (blob) {
+          if (!blob) { toast("找不到這個音檔，可能已被清除"); return; }
+          audio.src = objUrl(song.fileId, blob);
+          audio.volume = DB.volume / 100;
+          var pr = audio.play(); if (pr && pr.catch) pr.catch(function () {});
+          renderStatus();
+        });
+      }
+      if (!stayView) { nowBackView = "list"; browsePlId = plId; setView("now"); }
+      else renderAll();
+    }
+    function togglePlay() {
+      if (mode === "yt") {
+        if (isPlaying()) ytPause(); else ytPlay();
+      } else if (mode === "file") {
+        if (audio.paused) { var pr = audio.play(); if (pr && pr.catch) pr.catch(function () {}); }
+        else audio.pause();
+      } else if (view === "list") {
+        var pl = findPl(browsePlId);
+        if (pl && pl.songs.length) playTrack(pl.id, selList, false);
+      } else if (view === "menu") {
+        var it = menuItems()[selMenu];
+        if (it && it.kind === "pl") { var p2 = findPl(it.id); if (p2 && p2.songs.length) playTrack(p2.id, 0, false); }
+      }
+      setTimeout(renderStatus, 60);
+    }
+    function stepTrack(dir) {
+      var pl = findPl(playing.plId); if (!pl || !pl.songs.length) return;
+      var i = (playing.index + dir + pl.songs.length) % pl.songs.length;
+      playTrack(pl.id, i, true);
+    }
+    function setVolume(v) {
+      DB.volume = Math.max(0, Math.min(100, Math.round(v)));
+      audio.volume = DB.volume / 100;
+      if (mode === "yt") ytSetVol();
+      save(); renderNow();
+    }
+    audio.addEventListener("ended", function () { stepTrack(1); });
+    audio.addEventListener("play", renderStatus);
+    audio.addEventListener("pause", renderStatus);
+    audio.addEventListener("loadedmetadata", updateProgress);
+    setInterval(updateProgress, 500);
+
+    /* ================= Wheel ================= */
+    var wheel = $("wheel"), centerBtn = $("centerBtn");
+    var actx = null;
+    function clickSound() {
+      try {
+        if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+        if (actx.state === "suspended") actx.resume();
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = "square"; o.frequency.value = 2100;
+        g.gain.setValueAtTime(0.025, actx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.03);
+        o.connect(g); g.connect(actx.destination);
+        o.start(); o.stop(actx.currentTime + 0.035);
+      } catch (e) {}
+    }
+    function wheelStep(dir) {
+      clickSound();
+      if (view === "now") { setVolume(DB.volume + dir * 5); return; }
+      if (view === "menu") { selMenu += dir; clampSel(); renderMenu(); renderPanel(); renderStatus(); }
+      else if (view === "list") { selList += dir; clampSel(); renderList(); renderPanel(); }
+    }
+    function centerAction() {
+      clickSound();
+      if (view === "menu") {
+        var it = menuItems()[selMenu]; if (!it) return;
+        if (it.kind === "now") { nowBackView = "menu"; setView("now"); }
+        else if (it.kind === "pl") { browsePlId = it.id; selList = 0; setView("list"); }
+        else if (it.kind === "add") openPlaylistSheet(null);
+      } else if (view === "list") {
+        var pl = findPl(browsePlId);
+        if (pl && pl.songs.length) playTrack(pl.id, selList, false);
+      } else if (view === "now") togglePlay();
+    }
+    function menuAction() {
+      clickSound();
+      if (view === "now") setView(nowBackView === "list" && findPl(browsePlId) ? "list" : "menu");
+      else if (view === "list") setView("menu");
+    }
+    centerBtn.addEventListener("click", function (e) { e.stopPropagation(); if (!sheetOpen) centerAction(); });
+    centerBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+
+    var drag = null;
+    function angOf(e, cx, cy) { return Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI; }
+    wheel.addEventListener("pointerdown", function (e) {
+      if (sheetOpen) return;
+      if (e.target === centerBtn || centerBtn.contains(e.target)) return;
+      var r = wheel.getBoundingClientRect();
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      drag = { cx: cx, cy: cy, a: angOf(e, cx, cy), acc: 0, moved: 0, t: Date.now(), x: e.clientX, y: e.clientY };
+      try { wheel.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    wheel.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var na = angOf(e, drag.cx, drag.cy);
+      var d = na - drag.a;
+      while (d > 180) d -= 360;
+      while (d < -180) d += 360;
+      drag.a = na; drag.acc += d; drag.moved += Math.abs(d);
+      var STEP = 22;
+      while (drag.acc >= STEP) { wheelStep(1); drag.acc -= STEP; }
+      while (drag.acc <= -STEP) { wheelStep(-1); drag.acc += STEP; }
+    });
+    wheel.addEventListener("pointerup", function (e) {
+      if (!drag) return;
+      var wasDrag = drag;
+      drag = null;
+      if (wasDrag.moved < 9 && Date.now() - wasDrag.t < 450) {
+        // tap on a wheel zone
+        var a = angOf(e, wasDrag.cx, wasDrag.cy);
+        clickSound();
+        if (a >= -135 && a < -45) menuAction();
+        else if (a >= -45 && a < 45) stepTrack(1);
+        else if (a >= 45 && a < 135) togglePlay();
+        else stepTrack(-1);
+      }
+    });
+    wheel.addEventListener("pointercancel", function () { drag = null; });
+
+    // tap rows on screen to select / open
+    function rowTap(container, cb) {
+      container.addEventListener("click", function (e) {
+        var row = e.target.closest(".row"); if (!row) return;
+        cb(parseInt(row.getAttribute("data-i"), 10));
+      });
+    }
+    rowTap(menuListEl, function (i) { if (sheetOpen) return; if (i === selMenu) centerAction(); else { selMenu = i; renderMenu(); renderPanel(); } });
+    rowTap(songListEl, function (i) { if (sheetOpen) return; if (i === selList) centerAction(); else { selList = i; renderList(); renderPanel(); } });
+
+    document.addEventListener("keydown", function (e) {
+      if (sheetOpen) { if (e.key === "Escape") closeSheet(); return; }
+      var tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "ArrowDown") { wheelStep(1); e.preventDefault(); }
+      else if (e.key === "ArrowUp") { wheelStep(-1); e.preventDefault(); }
+      else if (e.key === "ArrowRight") { stepTrack(1); e.preventDefault(); }
+      else if (e.key === "ArrowLeft") { stepTrack(-1); e.preventDefault(); }
+      else if (e.key === "Enter") { centerAction(); e.preventDefault(); }
+      else if (e.key === "Escape" || e.key === "Backspace") { menuAction(); e.preventDefault(); }
+      else if (e.key === " ") { togglePlay(); e.preventDefault(); }
+    });
+
+    /* ================= Sheet (forms) ================= */
+    var sheetOpen = false, sheetCb = null;
+    function openSheet(opts) {
+      sheetOpen = true;
+      $("sheetTitle").textContent = opts.title || "";
+      var msg = $("sheetMsg");
+      if (opts.msg) { msg.textContent = opts.msg; msg.hidden = false; } else msg.hidden = true;
+      var inp = $("sheetInput");
+      if (opts.input === false) inp.hidden = true;
+      else {
+        inp.hidden = false;
+        inp.type = opts.inputType || "text";
+        inp.placeholder = opts.placeholder || "";
+        inp.value = opts.value || "";
+      }
+      $("sheetErr").textContent = "";
+      var ok = $("sheetOk");
+      ok.textContent = opts.okText || "確定";
+      ok.classList.toggle("danger", !!opts.danger);
+      sheetCb = opts.onOk || null;
+      $("sheet").hidden = false;
+      if (opts.input !== false) setTimeout(function () { inp.focus(); if (opts.value) inp.select(); }, 60);
+    }
+    function closeSheet() { sheetOpen = false; sheetCb = null; $("sheet").hidden = true; }
+    $("sheetCancel").addEventListener("click", closeSheet);
+    $("sheet").addEventListener("click", function (e) { if (e.target === $("sheet")) closeSheet(); });
+    $("sheetForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!sheetCb) { closeSheet(); return; }
+      var v = $("sheetInput").value;
+      var err = sheetCb(v);
+      if (typeof err === "string") $("sheetErr").textContent = err;
+      else closeSheet();
+    });
+    function openConfirm(title, msg, okText, fn) {
+      openSheet({ title: title, msg: msg, input: false, okText: okText, danger: true, onOk: function () { fn(); } });
+    }
+    function openPlaylistSheet(plId) {
+      var pl = plId ? findPl(plId) : null;
+      openSheet({
+        title: pl ? "播放清單改名" : "新增播放清單",
+        placeholder: "清單名稱",
+        value: pl ? pl.name : "",
+        okText: pl ? "儲存" : "新增",
+        onOk: function (v) {
+          v = (v || "").trim();
+          if (!v) return "名稱不能空白";
+          if (pl) { pl.name = v; }
+          else {
+            var np = { id: uid(), name: v, songs: [] };
+            DB.playlists.push(np);
+            selMenu = menuItems().length - 2; // select the new playlist (before the add row / after now row adjusted below)
+            selMenu = menuItems().findIndex(function (x) { return x.kind === "pl" && x.id === np.id; });
+          }
+          save(); renderAll();
+        }
+      });
+    }
+
+    /* ================= Add songs ================= */
+    function parseYouTubeId(str) {
+      str = (str || "").trim();
+      if (/^[A-Za-z0-9_-]{11}$/.test(str)) return str;
+      var m = str.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      if (m) return m[1];
+      m = str.match(/[?&]v=([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+    function openYtSheet() {
+      var pl = findPl(browsePlId); if (!pl) return;
+      openSheet({
+        title: "新增 YouTube 歌曲",
+        placeholder: "貼上 YouTube 影片連結",
+        inputType: "url",
+        okText: "加入",
+        onOk: function (v) {
+          var id = parseYouTubeId(v);
+          if (!id) return "看不懂這個連結，請貼上 YouTube 影片連結（youtube.com 或 youtu.be）";
+          var song = { id: uid(), type: "yt", videoId: id, title: "YouTube 影片" };
+          pl.songs.push(song); save(); renderAll();
+          toast("已加入，正在取得標題…");
+          fetchYtTitle(song, true);
+        }
+      });
+    }
+    $("fileInput").addEventListener("change", function (e) {
+      var pl = findPl(browsePlId);
+      var files = Array.prototype.slice.call(e.target.files || []);
+      e.target.value = "";
+      if (!pl || !files.length) return;
+      var added = 0;
+      var chain = Promise.resolve();
+      files.forEach(function (f) {
+        chain = chain.then(function () {
+          var fid = uid();
+          return idbPut(fid, f).then(function () {
+            var name = f.name.replace(/\.[^.]+$/, "");
+            pl.songs.push({ id: uid(), type: "file", fileId: fid, title: name || f.name });
+            added++;
+          }).catch(function () { toast("有音檔存不進去：" + f.name); });
+        });
+      });
+      chain.then(function () { save(); renderAll(); if (added) toast("已加入 " + added + " 首音檔"); });
+    });
+
+    function openSongSheet(plId, idx) {
+      var pl = findPl(plId); if (!pl) return;
+      var s = pl.songs[idx]; if (!s) return;
+      openSheet({
+        title: "歌曲改名",
+        placeholder: "歌曲名稱",
+        value: isPlaceholderTitle(s.title) ? "" : s.title,
+        okText: "儲存",
+        onOk: function (v) {
+          v = (v || "").trim();
+          if (!v) return "名稱不能空白";
+          s.title = v;
+          save(); renderAll();
+        }
+      });
+    }
+
+    /* ================= Delete / rename helpers ================= */
+    function stopIfPlaying(plId, songId) {
+      var s = currentSong();
+      if (playing.plId === plId && (!songId || (s && s.id === songId))) {
+        stopEngines();
+        if (mode === "file") audio.removeAttribute("src");
+        if (mode === "yt") ytClear();
+        mode = null; playing = { plId: null, index: -1 };
+      }
+    }
+    function deletePlaylistById(plId) {
+      var pl = findPl(plId); if (!pl) return;
+      pl.songs.forEach(function (s) { if (s.type === "file") { idbDel(s.fileId); if (objUrls[s.fileId]) { URL.revokeObjectURL(objUrls[s.fileId]); delete objUrls[s.fileId]; } } });
+      stopIfPlaying(plId, null);
+      DB.playlists = DB.playlists.filter(function (p) { return p.id !== plId; });
+      if (browsePlId === plId) { browsePlId = null; if (view !== "menu") setView("menu"); }
+      save(); renderAll();
+      toast("已刪除清單");
+    }
+    function deleteSong(plId, idx) {
+      var pl = findPl(plId); if (!pl) return;
+      var s = pl.songs[idx]; if (!s) return;
+      stopIfPlaying(plId, s.id);
+      if (s.type === "file") { idbDel(s.fileId); if (objUrls[s.fileId]) { URL.revokeObjectURL(objUrls[s.fileId]); delete objUrls[s.fileId]; } }
+      pl.songs.splice(idx, 1);
+      if (playing.plId === plId && playing.index > idx) playing.index--;
+      save(); renderAll();
+      toast("已刪除歌曲");
+    }
+
+    /* ================= Panel actions ================= */
+    panelEl.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-act]"); if (!b) return;
+      var act = b.getAttribute("data-act");
+      if (act === "addPlaylist") openPlaylistSheet(null);
+      else if (act === "renamePlaylist") {
+        var targetId = view === "list" ? browsePlId : (menuItems()[selMenu] || {}).id;
+        if (targetId) openPlaylistSheet(targetId);
+      } else if (act === "deletePlaylist") {
+        var delId = view === "list" ? browsePlId : (menuItems()[selMenu] || {}).id;
+        var pl = findPl(delId); if (!pl) return;
+        openConfirm("刪除播放清單", "確定要刪除「" + pl.name + "」嗎？清單裡的 " + pl.songs.length + " 首歌會一併移除（自己加入的音檔也會從這台裝置刪除）。", "刪除", function () { deletePlaylistById(delId); });
+      } else if (act === "renameSong") openSongSheet(browsePlId, selList);
+      else if (act === "addYt") openYtSheet();
+      else if (act === "addFile") $("fileInput").click();
+      else if (act === "deleteSong") {
+        var p2 = findPl(browsePlId); if (!p2) return;
+        var s2 = p2.songs[selList]; if (!s2) return;
+        openConfirm("刪除歌曲", "確定要刪除「" + s2.title + "」嗎？", "刪除", function () { deleteSong(browsePlId, selList); });
+      } else if (act === "deleteSongPlaying") {
+        var s3 = currentSong(); if (!s3) return;
+        openConfirm("刪除歌曲", "確定要刪除「" + s3.title + "」嗎？", "刪除", function () { var pid = playing.plId, ix = playing.index; deleteSong(pid, ix); });
+      } else if (act === "prev") stepTrack(-1);
+      else if (act === "next") stepTrack(1);
+      else if (act === "toggle") togglePlay();
+    });
+
+    /* ================= Init ================= */
+    load();
+    audio.volume = DB.volume / 100;
+    setView("menu");
+    armApiPoll();
+    backfillYtTitles();
+    </script>
+  </body>
+</html>

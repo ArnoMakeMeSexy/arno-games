@@ -4,7 +4,7 @@
 header{display:flex;align-items:center;gap:8px;padding:8px 12px}h1{font-size:19px;margin:0}.sub{font-size:11px;color:#aaa3c7}
 #playerWrap{aspect-ratio:16/9;background:#000;max-height:38dvh;margin:0 auto;width:100%}#player,#player iframe{width:100%;height:100%;border:0}
 #now{padding:6px 12px;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.controls{display:flex;gap:8px;padding:0 12px 8px}.guideRow{padding:0 12px 8px}#guideBtn{width:100%;background:#5f3dc4;font-size:18px;padding:14px;border:2px solid #9775fa}#guideBtn:disabled{opacity:.55}button{border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;background:#2a2444;color:#fff;cursor:pointer}button:active{opacity:.7}.primary{background:#e8590c;flex:1}
+.controls{display:flex;gap:8px;padding:0 12px 8px}button{border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;background:#2a2444;color:#fff;cursor:pointer}button:active{opacity:.7}.primary{background:#e8590c;flex:1}
 .tabs{display:flex;gap:8px;padding:0 12px}.tabs button{flex:1;background:#1d1930}.tabs button.on{background:#5f3dc4}
 main{flex:1;overflow-y:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 .searchRow{display:flex;gap:8px}input[type=text]{flex:1;min-width:0;border:1px solid #443d6b;border-radius:10px;background:#1d1930;color:#fff;padding:11px;font-size:16px}
@@ -20,7 +20,6 @@ label.chk{display:flex;align-items:center;gap:5px;font-size:13px;color:#cdc6ee;p
 <header><h1>🎤 阿諾點歌台</h1><span class="sub">歌來自 YouTube，搜尋點歌排隊唱</span></header>
 <div id="playerWrap"><div id="player"></div></div>
 <div id="now">尚未點歌，先搜尋一首吧</div>
-<div class="guideRow"><button id="guideBtn" disabled>🎤 開導唱（先點歌）</button></div>
 <div class="controls"><button class="primary" id="playBtn">▶ 播放</button><button id="skipBtn">⏭ 切歌</button><button id="recBtn">🎙 錄音</button></div>
 <div class="tabs"><button id="tabSearch" class="on">🔍 搜尋點歌</button><button id="tabQueue">📋 排隊清單 <span id="qCount"></span></button></div>
 <main>
@@ -29,24 +28,21 @@ label.chk{display:flex;align-items:center;gap:5px;font-size:13px;color:#cdc6ee;p
 <label class="chk"><input type="checkbox" id="karaoke" checked> 自動加「伴唱」找 KTV 版</label>
 <div class="searchRow"><input type="text" id="link" placeholder="或貼上 YouTube 連結點歌"><button id="linkBtn">加入</button></div>
 <div id="msg"></div><div id="results"></div>
-<div class="note">說明：升降調、消原唱、錄音混伴奏需要 Chrome 擴充功能才能動到 YouTube 的聲音，純網頁版做不到，這裡不假裝有。🎙 錄音只能錄你的麥克風人聲（不混伴奏），錄完自動下載。「開導唱」會自動找同一首的導唱／原唱版並跳到接近目前進度，切回伴奏也一樣；兩支影片前奏與長度不同，時間只能接近、無法完全同步，找不到對應版本就不會亂切。播放含 YouTube 廣告由 YouTube 決定。排隊清單只存在這台裝置的瀏覽器。</div>
+<div class="note">說明：升降調、消原唱、錄音混伴奏需要 Chrome 擴充功能才能動到 YouTube 的聲音，純網頁版做不到，這裡不假裝有。🎙 錄音只能錄你的麥克風人聲（不混伴奏），錄完自動下載。播放含 YouTube 廣告由 YouTube 決定。排隊清單只存在這台裝置的瀏覽器。</div>
 </section>
 <section id="paneQueue" hidden><div id="queueList"></div><button id="clearBtn" style="width:100%">清空排隊清單</button></section>
 </main>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 const ENDPOINTS=["https://api.piped.private.coffee","https://pipedapi.ducks.party","https://pipedapi.coldforge.xyz","https://pipedapi.osphost.fi","https://yt-api.aisonggen.com"];
-let altCache={},switching=false;let queue=JSON.parse(localStorage.getItem("arnoKtvQueue")||"[]"),current=null,player=null,playerReady=false,playing=false;
+let queue=JSON.parse(localStorage.getItem("arnoKtvQueue")||"[]"),current=null,player=null,playerReady=false,playing=false;
 const $=id=>document.getElementById(id);
 function save(){localStorage.setItem("arnoKtvQueue",JSON.stringify(queue));renderQueue()}
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmt(s){if(!s&&s!==0)return"";s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
 window.onYouTubeIframeAPIReady=()=>{player=new YT.Player("player",{host:"https://www.youtube-nocookie.com",playerVars:{playsinline:1,rel:0},events:{onReady:()=>{playerReady=true},onStateChange:e=>{playing=e.data===1;$("playBtn").textContent=playing?"⏸ 暫停":"▶ 播放";if(e.data===0)next()},onError:()=>{$("msg").textContent="這首無法內嵌播放，自動跳下一首";setTimeout(next,800)}}})};
-function isKaraoke(t){return /伴唱|伴奏|karaoke|instrumental|無人聲|去人聲|off vocal/i.test(t||"")}
-function modeOf(song){return song.mode||(isKaraoke(song.title)?"karaoke":"guide")}
-function guideLabel(){const b=$("guideBtn");b.disabled=!current;b.textContent=!current?"🎤 開導唱（先點歌）":(modeOf(current)==="karaoke"?"🎤 開導唱":"🎵 切伴奏")}
-function playSong(song,start){current=song;guideLabel();$("now").textContent="🎵 "+song.title;if(playerReady&&player.loadVideoById)player.loadVideoById(start?{videoId:song.id,startSeconds:start}:song.id)}
-function next(){if(queue.length){playSong(queue.shift());save()}else{current=null;guideLabel();$("now").textContent="排隊唱完了，再點一首吧";if(player&&player.stopVideo)player.stopVideo()}}
+function playSong(song,start){current=song;$("now").textContent="🎵 "+song.title;if(playerReady&&player.loadVideoById)player.loadVideoById(start?{videoId:song.id,startSeconds:start}:song.id)}
+function next(){if(queue.length){playSong(queue.shift());save()}else{current=null;$("now").textContent="排隊唱完了，再點一首吧";if(player&&player.stopVideo)player.stopVideo()}}
 $("playBtn").onclick=()=>{if(!current){next();return}if(!playerReady)return;playing?player.pauseVideo():player.playVideo()};
 $("skipBtn").onclick=next;
 $("clearBtn").onclick=()=>{queue=[];save()};
@@ -57,29 +53,6 @@ async function searchRaw(q){for(const base of ENDPOINTS){try{const r=await fetch
 async function search(){let q=$("q").value.trim();if(!q)return;if($("karaoke").checked&&!/伴唱|ktv|karaoke/i.test(q))q+=" 伴唱";$("msg").textContent="搜尋中…";$("results").innerHTML="";
 const items=await searchRaw(q);if(!items){$("msg").textContent="搜尋服務暫時連不上，請改貼 YouTube 連結點歌，或稍後再試";return}
 $("msg").textContent="找到 "+items.length+" 首，點「點歌」加入排隊";items.slice(0,20).forEach(song=>{$("results").appendChild(songRow(song,[["點歌","add",()=>addSong(song,false)],["插播","cut",()=>addSong(song,true)]]))})}
-const NOISE=/伴唱|伴奏|導唱|原唱|karaoke|ktv|instrumental|off vocal|無人聲|去人聲|有字幕|歌詞|lyrics?|official|music video|mv|hd|4k|完整版|高音質|音質|字幕|動態歌詞/gi;
-function cleanTitle(t){return (t||"").replace(/[【\[（(][^】\]）)]*[】\]）)]/g," ").replace(NOISE," ").replace(/[-–—|｜:：/\\·・,，。!！?？~～"'「」『』]/g," ").replace(/\s+/g," ").trim()}
-function pickAlt(items,cur,target){const core=cleanTitle(cur.title),toks=core.split(" ").filter(w=>w.length>1);
-const scored=items.filter(x=>x.id!==cur.id).map(x=>{let sc=0;const t=x.title||"";
-if(target==="guide"){if(/導唱/.test(t))sc+=5;if(isKaraoke(t))sc-=6}else{if(isKaraoke(t))sc+=5;if(/導唱|原唱/.test(t))sc-=6}
-toks.forEach(w=>{if(t.includes(w))sc+=2});
-if(cur.duration&&x.duration){const d=Math.abs(cur.duration-x.duration);sc+=d<20?3:d<60?1:d>180?-4:0}
-return{x,sc}}).filter(o=>o.sc>=4).sort((a,b)=>b.sc-a.sc);
-return scored.length?scored[0].x:null}
-async function toggleGuide(){if(!current){$("msg").textContent="先點一首歌，才能切換導唱／伴奏";return}
-if(switching)return;const target=modeOf(current)==="karaoke"?"guide":"karaoke";
-const t=(playerReady&&player.getCurrentTime)?player.getCurrentTime():0;
-const cached=altCache[current.id+":"+target];
-if(cached){const from=current;playSong(cached,t);$("msg").textContent=(target==="guide"?"已切到導唱版：":"已切回伴奏版：")+cached.title+"（跳到接近 "+fmt(t)+"，前奏不同可能差幾秒）";return}
-switching=true;$("guideBtn").textContent="🔎 找"+(target==="guide"?"導唱":"伴奏")+"版…";
-const core=cleanTitle(current.title);
-const queries=target==="guide"?[core+" 導唱 KTV",core+" 原唱"]:[core+" 伴唱",core+" KTV 伴奏"];
-let alt=null;for(const q of queries){const items=await searchRaw(q);if(items){alt=pickAlt(items,current,target);if(alt)break}}
-switching=false;
-if(!alt){guideLabel();$("msg").textContent="找不到這首的"+(target==="guide"?"導唱／原唱":"伴奏")+"版，先不切換，繼續唱目前這版";return}
-alt.mode=target;altCache[current.id+":"+target]=alt;altCache[alt.id+":"+(target==="guide"?"karaoke":"guide")]={...current,mode:target==="guide"?"karaoke":"guide"};
-playSong(alt,t);$("msg").textContent=(target==="guide"?"已切到導唱版：":"已切到伴奏版：")+alt.title+"（跳到接近 "+fmt(t)+"，兩支影片前奏不同可能差幾秒）"}
-$("guideBtn").onclick=toggleGuide;guideLabel();
 $("searchBtn").onclick=search;$("q").addEventListener("keydown",e=>{if(e.key==="Enter")search()});
 $("linkBtn").onclick=async()=>{const v=$("link").value.trim();const m=v.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/)||v.match(/^([\w-]{11})$/);if(!m){$("msg").textContent="看不懂這個連結，請貼 YouTube 影片連結";return}let title="YouTube 歌曲 "+m[1];try{const r=await fetch("https://noembed.com/embed?url=https://www.youtube.com/watch?v="+m[1]);const d=await r.json();if(d.title)title=d.title}catch(e){}addSong({id:m[1],title},false);$("link").value=""};
 $("tabSearch").onclick=()=>{$("paneSearch").hidden=false;$("paneQueue").hidden=true;$("tabSearch").classList.add("on");$("tabQueue").classList.remove("on")};

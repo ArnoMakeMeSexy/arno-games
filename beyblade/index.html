@@ -2,65 +2,98 @@
 <title>戰鬥陀螺X 零件搭配評分系統</title>
 <style>
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#05070d;color:#f2f5ff;background-image:repeating-linear-gradient(115deg,transparent 0 46px,rgba(0,229,255,.045) 46px 48px),radial-gradient(900px 420px at 50% -80px,rgba(255,106,0,.22),transparent 60%),radial-gradient(700px 380px at 90% 0,rgba(0,229,255,.14),transparent 60%)}
-header{padding:20px 14px 14px;text-align:center;position:relative;overflow:hidden;border-bottom:3px solid #ff6a00;background:linear-gradient(160deg,#0a0f1e,#160b14 70%)}
-header:before{content:"X";position:absolute;right:-18px;top:-46px;font-size:190px;font-weight:900;font-style:italic;color:transparent;-webkit-text-stroke:2px rgba(0,229,255,.25);transform:skewX(-8deg)}
-h1{margin:0;font-size:27px;font-weight:900;font-style:italic;letter-spacing:1px;background:linear-gradient(90deg,#00e5ff,#fff 45%,#ff8a00);-webkit-background-clip:text;background-clip:text;color:transparent}
-header p{color:#a9b6d8;font-size:12.5px;margin:6px auto;max-width:640px;line-height:1.6;position:relative}
-#count{color:#00e5ff;font-weight:700}
-nav{display:flex;gap:6px;padding:10px 8px;position:sticky;top:0;background:rgba(5,7,13,.94);z-index:9;overflow-x:auto;backdrop-filter:blur(6px);border-bottom:1px solid #1c2a44}
-nav button{flex:1;white-space:nowrap;padding:11px 8px;border:1px solid #27405e;background:linear-gradient(180deg,#131c30,#0b1120);color:#cfe0ff;font-size:14px;font-weight:800;font-style:italic;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
-nav button.on{background:linear-gradient(90deg,#ff6a00,#ffb300);color:#1a0d00;border-color:#ffb300;box-shadow:0 0 14px rgba(255,122,0,.55)}
-main{max-width:920px;margin:auto;padding:4px 10px 90px}
-.card{background:linear-gradient(180deg,#101827,#0a0f1c);border:1px solid #22385a;border-left:4px solid #00e5ff;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%);padding:14px;margin:12px 0;box-shadow:0 6px 22px rgba(0,0,0,.5)}
-.card.hot{border-left-color:#ff6a00}
-h2{font-size:19px;font-weight:900;font-style:italic;margin:2px 0 8px;color:#fff}h2:before{content:"▸ ";color:#ff8a00}
-h3{font-size:16px;font-style:italic}
-label{font-size:13px;color:#8fd8ff;display:block;margin:10px 0 4px;font-weight:700}
-select,input{width:100%;padding:11px;border:1px solid #2b4a73;background:#070c18;color:#fff;font-size:15px;border-radius:4px}
+:root{--bg:#101611;--panel:#171e17;--panel2:#1d261d;--line:#2e3a2c;--lime:#c4f467;--lime2:#9fe870;--ink:#f0f2e9;--muted:#9eaf90;--sage:#c9d0be}
+body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);background-image:radial-gradient(800px 400px at 70% -100px,rgba(196,244,103,.10),transparent 60%)}
+header{padding:26px 20px 10px;position:relative}
+header:before{content:"X";position:absolute;right:14px;top:-8px;font-size:110px;font-weight:900;color:transparent;-webkit-text-stroke:1.5px rgba(196,244,103,.28)}
+h1{margin:0;font-size:30px;font-weight:900;letter-spacing:.5px}h1 span{color:var(--lime)}
+header p{color:var(--muted);font-size:13px;margin:6px 0;max-width:640px;line-height:1.6}
+#count{color:var(--lime);font-weight:700}
+nav{position:fixed;left:0;top:0;bottom:0;width:88px;background:#151914;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:18px 8px;gap:10px;z-index:20}
+nav:before{content:"X";width:48px;height:48px;display:grid;place-items:center;background:var(--lime);color:#121613;font-size:28px;font-weight:900;border-radius:14px;margin-bottom:14px}
+nav button{width:100%;padding:11px 2px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:12.5px;font-weight:700;border-radius:14px;cursor:pointer;line-height:1.5}
+nav button.on{background:var(--panel2);color:var(--lime);border-color:var(--line)}
+header,main,.foot{margin-left:88px}
+main{max-width:980px;padding:6px 18px 60px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;margin:14px 0}
+.card.hot{border-color:#4a5c3a;background:linear-gradient(180deg,#1a241a,#141b14)}
+h2{font-size:19px;font-weight:900;margin:2px 0 10px}h2:before{content:"▸ ";color:var(--lime)}
+h3{font-size:16px}
+label{font-size:13px;color:var(--sage);display:block;margin:12px 0 5px;font-weight:700}
+select,input{width:100%;padding:12px;border:1px solid var(--line);background:#121812;color:var(--ink);font-size:15px;border-radius:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:560px){.grid{grid-template-columns:1fr}}
-.btn{width:100%;padding:14px;border:0;background:linear-gradient(90deg,#ff6a00,#ffb300);color:#1a0d00;font-weight:900;font-style:italic;font-size:17px;margin-top:12px;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);box-shadow:0 0 16px rgba(255,122,0,.45)}
-.btn2{background:linear-gradient(90deg,#0e2a44,#123a5e);color:#bfeaff;box-shadow:none;border:1px solid #00e5ff55}
-.score{font-size:64px;font-weight:900;font-style:italic;text-align:center;color:#ffb300;text-shadow:0 0 22px rgba(255,140,0,.65);line-height:1.1}
-.bar{height:11px;background:#16233c;overflow:hidden;transform:skewX(-14deg);border:1px solid #27405e}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,#00e5ff,#7CFC00 55%,#ffb300)}
-.dim{margin:10px 0}.dim b{display:flex;justify-content:space-between}.dim p{color:#b9c8e8;font-size:13px;margin:4px 0;line-height:1.6}
-.tag{display:inline-block;padding:2px 9px;background:#123a5e;color:#8fd8ff;font-size:12px;margin:2px;font-weight:700;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
-.tag.atk{background:#5e1a08;color:#ffb38a}.tag.def{background:#0c3550;color:#8fd8ff}.tag.sta{background:#123d1e;color:#9dffb0}.tag.bal{background:#3d2c5e;color:#cfb8ff}
-.warn{color:#ffd166}.bad{color:#ff8fa3}.ok{color:#7dffa8}
-.small{font-size:12.5px;color:#93a5cc;line-height:1.7}
-.item{display:flex;gap:10px;align-items:center;padding:8px;border-bottom:1px solid #1a2a47}
-.item input[type=checkbox]{width:auto;transform:scale(1.35);accent-color:#ff8a00}
+.btn{width:100%;padding:15px;border:0;background:var(--lime);color:#121613;font-weight:900;font-size:17px;margin-top:14px;border-radius:14px;cursor:pointer}
+.btn2{background:var(--panel2);color:var(--lime);border:1px solid var(--line)}
+.score{font-size:64px;font-weight:900;text-align:center;color:var(--lime);line-height:1.1}
+.bar{height:10px;background:#232d22;overflow:hidden;border-radius:99px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#66794b,var(--lime))}
+.dim{margin:10px 0}.dim b{display:flex;justify-content:space-between}.dim p{color:var(--sage);font-size:13px;margin:4px 0;line-height:1.6}
+.tag{display:inline-block;padding:3px 10px;background:#243020;color:var(--lime2);font-size:12px;margin:2px;font-weight:700;border-radius:99px}
+.tag.atk{background:#3a241c;color:#f5a58a}.tag.def{background:#1c2c38;color:#8fc7f5}.tag.sta{background:#1e3524;color:#9fe8a8}.tag.bal{background:#2e2a3d;color:#c4b5f5}
+.warn{color:#ffd166}.bad{color:#ff8fa3}.ok{color:var(--lime)}
+.small{font-size:12.5px;color:var(--muted);line-height:1.7}
+.item{display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #232d22}
+.item input[type=checkbox]{width:auto;transform:scale(1.35);accent-color:var(--lime)}
 .item .grow{flex:1;min-width:0}
-.item input[type=number],.item input[type=text]{width:72px;padding:6px;font-size:13px}
-.hidden{display:none}canvas{max-width:100%;border:1px solid #27405e}
-.thumb{flex:0 0 auto;width:52px;height:52px;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,#1b2c4d,#070c18 72%);border:1px solid #2b4a73;border-radius:50%;box-shadow:inset 0 0 12px rgba(0,229,255,.25)}
-.thumb svg{width:46px;height:46px}
-.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:330px;overflow-y:auto;padding:4px 2px}
-.pcard{background:linear-gradient(180deg,#121d33,#0a101f);border:1px solid #27405e;padding:8px 4px;text-align:center;cursor:pointer;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%)}
-.pcard svg{width:62px;height:62px}
-.pcard .nm{font-size:12px;font-weight:700;line-height:1.35;word-break:break-word}
-.pcard .sub{font-size:11px;color:#8fa3cc}
-.pcard.sel{border-color:#ffb300;box-shadow:0 0 0 2px #ffb300,0 0 16px rgba(255,140,0,.5);background:linear-gradient(180deg,#2a1a08,#140d05)}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.chips button{padding:7px 13px;border:1px solid #2b4a73;background:#0b1426;color:#cfe0ff;font-weight:800;font-style:italic;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
-.chips button.on{background:linear-gradient(90deg,#00b8d9,#00e5ff);color:#00222b}
+.item input[type=number],.item input[type=text]{width:72px;padding:7px;font-size:13px}
+.hidden{display:none}canvas{max-width:100%;border:1px solid var(--line);border-radius:14px}
+.thumb{flex:0 0 auto;width:54px;height:54px;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,#26331f,#121812 72%);border:1px solid var(--line);border-radius:16px}
+.thumb svg{width:47px;height:47px}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;max-height:340px;overflow-y:auto;padding:4px 2px}
+.pcard{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:10px 5px;text-align:center;cursor:pointer}
+.pcard svg{width:66px;height:66px}
+.pcard .nm{font-size:12.5px;font-weight:700;line-height:1.35;word-break:break-word}
+.pcard .sub{font-size:11px;color:var(--muted)}
+.pcard.sel{border-color:var(--lime);box-shadow:0 0 0 1.5px var(--lime),0 0 18px rgba(196,244,103,.35);background:#222e1e}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}
+.chips button{padding:8px 15px;border:1px solid var(--line);background:var(--panel2);color:var(--sage);font-weight:800;border-radius:99px;cursor:pointer}
+.chips button.on{background:var(--lime);color:#121613}
 .combo{display:flex;align-items:flex-end;justify-content:center;gap:6px;padding:10px 0 2px}
 .combo .stack{text-align:center}
-.combo svg.big{width:150px;height:150px;filter:drop-shadow(0 0 16px rgba(0,229,255,.45))}
+.combo svg.big{width:150px;height:150px;filter:drop-shadow(0 0 18px rgba(196,244,103,.4))}
 .combo svg.mid{width:74px;height:74px}.combo svg.sml{width:52px;height:52px}
-.combo .cap{font-size:12px;color:#a9b6d8;font-weight:700}
-.combo .plus{font-size:26px;font-weight:900;color:#ff8a00;padding-bottom:34px}
-details{margin:10px 0;border:1px dashed #2b4a73;padding:8px 10px;background:#0a1120}
-summary{cursor:pointer;font-weight:800;font-style:italic;color:#8fd8ff}
+.combo .cap{font-size:12px;color:var(--muted);font-weight:700}
+.combo .plus{font-size:26px;font-weight:900;color:var(--lime);padding-bottom:34px}
+details{margin:10px 0;border:1px dashed var(--line);border-radius:14px;padding:10px 12px;background:#141b14}
+summary{cursor:pointer;font-weight:800;color:var(--lime2)}
 .selrow{display:flex;gap:10px;align-items:center}.selrow select{flex:1}
-.foot{font-size:11.5px;color:#6d7ea6;text-align:center;padding:14px;line-height:1.7}
+.foot{font-size:11.5px;color:#71806a;text-align:center;padding:16px;line-height:1.7}
+.catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:10px}
+.catcard{background:var(--panel2);border:1px solid var(--line);border-radius:18px;padding:14px 10px;text-align:center}
+.catcard svg{width:92px;height:92px}
+.catcard .nm{font-weight:800;font-size:14px;line-height:1.4;margin-top:4px}
+.catcard .sub{font-size:11.5px;color:var(--muted);line-height:1.55}
+.stage{position:relative;height:300px;border-radius:20px;overflow:hidden;background:radial-gradient(420px 220px at 50% 62%,rgba(196,244,103,.16),transparent 65%),linear-gradient(180deg,#141b14,#0d120d);border:1px solid var(--line)}
+.stage .ring{position:absolute;left:50%;top:58%;width:230px;height:64px;transform:translate(-50%,-50%);border:2px solid rgba(196,244,103,.4);border-radius:50%}
+.stage .piece{position:absolute;left:50%;top:52%;width:150px;height:150px;margin:-75px 0 0 -75px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.55))}
+.stage .piece svg{width:100%;height:100%}
+.stage .cap{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-weight:800;color:var(--sage);font-size:14px}
+.stage .replay{position:absolute;right:12px;top:12px;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:rgba(21,25,20,.85);color:var(--lime);font-weight:800;cursor:pointer;z-index:5}
+@keyframes flyBlade{0%{transform:translate(-150px,-120px) rotate(-160deg) scale(.7);opacity:0}55%{opacity:1}100%{transform:translate(0,-34px) rotate(0) scale(1)}}
+@keyframes flyRatchet{0%{transform:translate(160px,-40px) rotate(140deg) scale(.55);opacity:0}55%{opacity:1}100%{transform:translate(0,16px) scale(.62)}}
+@keyframes flyBit{0%{transform:translate(0,150px) scale(.4);opacity:0}55%{opacity:1}100%{transform:translate(0,52px) scale(.44)}}
+@keyframes spinAll{0%{transform:rotate(0)}100%{transform:rotate(720deg)}}
+.stage.play .p-blade{animation:flyBlade .85s cubic-bezier(.2,.9,.3,1.2) both}
+.stage.play .p-ratchet{animation:flyRatchet .85s .18s cubic-bezier(.2,.9,.3,1.2) both}
+.stage.play .p-bit{animation:flyBit .85s .36s cubic-bezier(.2,.9,.3,1.2) both}
+.stage.play .spinwrap{animation:spinAll 1.6s 1.25s cubic-bezier(.3,.7,.4,1) both;position:absolute;inset:0}
+@media(max-width:700px){
+ nav{left:0;right:0;top:auto;bottom:0;width:auto;height:66px;flex-direction:row;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line)}
+ nav:before{display:none}
+ nav button{flex:1;font-size:11.5px;padding:9px 1px}
+ header,main,.foot{margin-left:0}
+ main{padding:4px 12px 96px}
+ h1{font-size:25px}
+ .stage{height:270px}
+}
 </style></head><body>
-<header><h1>戰鬥陀螺X 搭配評分</h1><p id="count"></p><p>評分為社群公開數值推估，非官方勝率；查不到的資料標待補，不捏造。</p></header>
+<header><h1>戰鬥陀螺<span>X</span> 搭配評分</h1><p id="count"></p><p>評分為社群公開數值推估，非官方勝率；查不到的資料標待補，不捏造。</p></header>
 <nav>
 <button data-t="build" class="on">⚔ 配裝評分</button><button data-t="cat">▦ 零件圖鑑</button><button data-t="inv">★ 我的庫存與隊伍</button><button data-t="meta">🔥 Meta熱門</button><button data-t="learn">? 教學</button>
 </nav><main>
 <section id="tab-build">
+<div class="card"><h2>合體展示</h2><div class="stage" id="stage"><div class="ring"></div><div class="spinwrap" id="spinwrap"></div><button class="replay" onclick="playAssembly()">↻ 重播合體</button><div class="cap" id="stageCap"></div></div>
+<p class="small">選好零件後自動合體展示：上蓋、中軸、軸尖飛入組裝並旋轉。CX 自組會顯示子件。</p></div>
 <div class="card"><h2>選零件</h2>
 <label>搜尋上蓋（中/英/美版名）</label><input id="qBlade" placeholder="例：鯊魚、Shark、Keel">
 <div class="chips" id="typeChips"><button data-ty="" class="on">全部</button><button data-ty="Attack">攻擊</button><button data-ty="Defense">防禦</button><button data-ty="Stamina">持久</button><button data-ty="Balance">平衡</button></div>
@@ -236,7 +269,15 @@ if(rule==='tt'&&b.src==='Hasbro'){illegal=true;legal.push('此上蓋為美版限
 if(rule==='tt')legal.push('台灣店家賽請再向主辦確認代理版本');
 return{dims,total,reasons,illegal,legal,mode}}
 let lastResult=null,lastCombo=null;
-function evaluateCombo(){const b=currentBlade(),r=DATA.ratchets[$('ratchet').value],bit=DATA.bits[$('bit').value];if(!b){$('result').innerHTML='請先選上蓋';return}
+
+function playAssembly(){const b=currentBlade(),r=DATA.ratchets[$('ratchet').value],bit=DATA.bits[$('bit').value];const st=$('stage');if(!st||!b||!r||!bit)return;
+ let bladeHtml;
+ if($('useCx').checked){const parts=[['cxmain',DATA.cx.main[$('cxMain').value]],['cxassist',DATA.cx.assist[$('cxAssist').value]],['cxlock',DATA.cx.lock[$('cxLock').value]]];const ov=DATA.cx.over[$('cxOver').value];if(ov)parts.splice(1,0,['cxover',ov]);bladeHtml=parts.map((cp,i)=>`<div class="piece p-blade" style="scale:${1-i*.12}">${partSVG(cp[0],cp[1])}</div>`).join('')}
+ else bladeHtml=`<div class="piece p-blade">${partSVG('blade',b)}</div>`;
+ $('spinwrap').innerHTML=bladeHtml+`<div class="piece p-ratchet">${partSVG('ratchet',r)}</div><div class="piece p-bit">${partSVG('bit',bit)}</div>`;
+ $('stageCap').textContent=`${b.zh||''} ${b.name} ＋ ${r.name} ＋ ${bit.abbr}`;
+ st.classList.remove('play');void st.offsetWidth;st.classList.add('play')}
+function evaluateCombo(){playAssembly();const b=currentBlade(),r=DATA.ratchets[$('ratchet').value],bit=DATA.bits[$('bit').value];if(!b){$('result').innerHTML='請先選上蓋';return}
 const s=scoreCombo(b,r,bit);lastResult=s;lastCombo={b,r,bit};
 const opp=$('opp').value;let win=50+(s.total-65)*.7;
 if(b.type==='Attack'&&opp==='Stamina')win+=10; if(b.type==='Stamina'&&opp==='Defense')win+=8; if(b.type==='Defense'&&opp==='Attack')win+=6;
@@ -287,7 +328,7 @@ if(kind==='all'||kind==='ratchet')items.push(...DATA.ratchets.map(r=>({k:'ratche
 if(kind==='all'||kind==='bit')items.push(...DATA.bits.map(b=>({k:'bit',o:b,t:'軸尖',n:b.abbr+' '+b.name,d:`${typeZh[b.type]} ${b.weight}g ${b.abbr==='MN'?'WBO禁用':''}`})));
 if(kind==='all'||kind==='cx')for(const[k,v]of Object.entries(DATA.cx))items.push(...v.map(x=>({k:'cx'+k,o:x,t:'CX '+k,n:x.name,d:`${x.weight??'待補'}g ${x.info||''}`})));
 items=items.filter(x=>!q||(x.n+x.d).toLowerCase().includes(q));
-$('catList').innerHTML=`<p class="small">顯示 ${items.length} 件</p>`+items.slice(0,300).map(x=>`<div class="item"><span class="thumb">${partSVG(x.k,x.o)}</span><span class="tag ${x.o.type==='Attack'?'atk':x.o.type==='Defense'?'def':x.o.type==='Stamina'?'sta':x.o.type==='Balance'?'bal':''}">${x.t}</span><span class="grow"><b>${x.n}</b><br><span class="small">${x.d}</span></span></div>`).join('')}
+$('catList').innerHTML=`<p class="small">顯示 ${items.length} 件</p><div class="catgrid">`+items.slice(0,300).map(x=>`<div class="catcard">${partSVG(x.k,x.o)}<div class="nm">${x.n}</div><span class="tag ${x.o.type==='Attack'?'atk':x.o.type==='Defense'?'def':x.o.type==='Stamina'?'sta':x.o.type==='Balance'?'bal':''}">${x.t}</span><div class="sub">${x.d}</div></div>`).join('')+'</div>'}
 $('qCat').oninput=renderCat;$('catKind').onchange=renderCat;renderCat();
 // meta
 const meta=[['Wizard Rod','9-60','B','持久守中線'],['Shark Scale','4-50','LF','低重心攻擊'],['Phoenix Wing','9-60','GF','攻守均衡'],['Aero Pegasus','3-70','A','高速衝撞'],['Cobalt Dragoon','5-60','E','左旋吸轉'],['Dran Buster','1-60','A','一擊重擊']];
